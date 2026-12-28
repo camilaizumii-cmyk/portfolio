@@ -166,7 +166,7 @@ function normalize(raw) {
       cover: text(p.capa) || file || '', caseCover: text(p.capa_case), midia,
       recognition: list(p.premios).map(r => ({ title: text(r.titulo), detail: text(r.detalhe) })).filter(r => r.title || r.detail),
       role: text(p.papel), team: text(p.equipe),
-      links: [[String(p.link_projeto).includes('behance.net') ? 'See the full case on Behance' : 'See the full case', safeUrl(text(p.link_projeto))], ['Repository', safeUrl(text(p.link_repositorio))]].filter(l => l[1])
+      links: [[String(p.link_projeto).includes('behance.net') ? 'See the full case on Behance' : String(p.link_projeto).includes('dandad.org') ? 'See the full case on D&amp;AD Archive' : 'See the full case', safeUrl(text(p.link_projeto))], ['Repository', safeUrl(text(p.link_repositorio))]].filter(l => l[1])
     };
   });
 }

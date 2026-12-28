@@ -355,8 +355,8 @@
       "titulo": "Spot the Spot",
       "slug": "spot-the-spot",
       "visivel": true,
-      "capa": "",
-      "capa_case": "",
+      "capa": "assets/uploads/spot-logo.webp",
+      "capa_case": "assets/uploads/spot-board.webp",
       "cor": "#d9d9d9",
       "cliente": "D&AD",
       "descricao": "In dermatology, black skin is still an afterthought, making late-stage cancer diagnoses 3x more common. Since 90% of cases are preventable, we hacked the daily skincare ritual to turn routine into prevention. SPOT THE SPOT is a guide for skin cancer on black skin, created via Affinity and Canva. It consists of a viewfinder and the ABCDE's of melanoma, illustrated especially for dark skin, turning packaging into a self-exam tool. To scale the impact, we’ve made the template open-source on Canva for any brand to adopt. Design that saves lives by rethinking how we see black skin.",
@@ -370,13 +370,25 @@
       "equipe": "Design: Camila Izumi, Bárbara Aurichio, Beatriz Cividanes\nCopywriting: Bianca Eiko\nVideo: Lucas Senzaki",
       "midia": [
         {
-          "url": "",
+          "url": "assets/uploads/spot-logo.webp",
+          "largura": "inteira",
+          "proporcao": "16:9",
+          "descricao": ""
+        },
+        {
+          "url": "assets/uploads/spot-cartao.webp",
+          "largura": "inteira",
+          "proporcao": "3:2",
+          "descricao": ""
+        },
+        {
+          "url": "assets/uploads/spot-embalagem.webp",
           "largura": "inteira",
           "proporcao": "16:9",
           "descricao": ""
         }
       ],
-      "link_projeto": "",
+      "link_projeto": "https://www.dandad.org/work/new-blood-archive/spot-the-spot",
       "link_repositorio": ""
     }
   ]
