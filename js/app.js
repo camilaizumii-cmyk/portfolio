@@ -236,7 +236,10 @@ function piece(m, i) {
 function home() {
   const a = data.about;
   return `
-  <canvas class="life" aria-hidden="true"></canvas>
+  <div class="hunt">
+    <div class="hunt-words"><p>Find the words <span class="count muted"></span></p><ul></ul><button type="button" class="again" hidden><span class="link">New puzzle</span></button></div>
+    <div class="board" aria-hidden="true"></div>
+  </div>
   <section class="section" id="work"><h2>Selected Works</h2>${projectsFailed ? '<p class="muted">Projects could not be loaded (check projetos.json).</p>' : ''}<div class="works">
     ${data.projects.map((p, i) => `<a class="work reveal" style="--d:${(i % 2) * 80}ms" href="#/work/${esc(p.slug)}" data-slug="${esc(p.slug)}">
       <div class="media" style="background:${esc(p.color || '')}">${embed(p.cover) ? frame(embed(p.cover), p.title, false, i < 2) : media(p.cover, p.title, i < 2)}</div><span>${esc(p.title)}</span></a>`).join('')}
@@ -355,69 +358,98 @@ function spy() {
   header.querySelector('.dot').style.transform = `translateY(${index * 15}px)`;
 }
 
-// Conway's Game of Life drawn with characters, in the opening screen. The pointer brings cells to life.
-// It only runs while on screen; with "reduce motion" it shows a single still generation.
-function life(canvas) {
-  const SIZE = 16, STEP = 130, GLYPHS = '!@#$%&';
-  const ctx = canvas.getContext('2d');
-  let cols = 0, rows = 0, cells = [], seen = [], timer, visible = false;
-  const glyph = () => GLYPHS[Math.random() * GLYPHS.length | 0];
-  const soup = density => Math.random() < density ? glyph() : '';
-  const draw = () => {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    const left = (canvas.clientWidth - cols * SIZE) / 2 + SIZE / 2, top = (canvas.clientHeight - rows * SIZE) / 2 + SIZE / 2;
-    cells.forEach((c, i) => c && ctx.fillText(c, left + i % cols * SIZE, top + (i / cols | 0) * SIZE));
+// Word search in the opening screen: design words, a new puzzle on every visit.
+// Drag over a word, or tap its first and last letter. Found words are marked in orange.
+const DESIGN_WORDS = ['KERNING', 'GRID', 'TYPOGRAPHY', 'BRAND', 'LAYOUT', 'PIXEL', 'VECTOR', 'LOGO', 'SERIF', 'MOCKUP', 'PALETTE', 'CONTRAST', 'MOTION', 'POSTER', 'GLYPH', 'LEADING', 'TRACKING', 'BEZIER', 'RASTER', 'HIERARCHY', 'WIREFRAME', 'PROTOTYPE', 'ICON', 'TYPEFACE', 'GRADIENT', 'MARGIN', 'BLEED', 'KEYFRAME', 'RENDER', 'SKETCH', 'EDITORIAL', 'PACKAGING', 'IDENTITY', 'SYMBOL', 'BASELINE', 'COMPOSITION', 'TEXTURE', 'STORYBOARD'];
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const DIRECTIONS = [[1, 0], [0, 1], [1, 1], [1, -1]]; // across, down and the two diagonals, always left to right or downwards
+
+function puzzle(cols, rows, count) {
+  const cells = Array(cols * rows).fill(''), words = [];
+  for (const word of shuffle([...DESIGN_WORDS])) {
+    if (words.length === count) break;
+    for (let tries = 0; tries < 300; tries++) {
+      const [dx, dy] = DIRECTIONS[Math.random() * DIRECTIONS.length | 0];
+      const x = Math.random() * cols | 0, y = Math.random() * rows | 0;
+      const endX = x + dx * (word.length - 1), endY = y + dy * (word.length - 1);
+      if (endX >= cols || endY < 0 || endY >= rows) continue;
+      const path = [...word].map((_, i) => (y + dy * i) * cols + x + dx * i);
+      if (path.some((c, i) => cells[c] && cells[c] !== word[i])) continue;
+      path.forEach((c, i) => cells[c] = word[i]);
+      words.push(word);
+      break;
+    }
+  }
+  return { words, cells: cells.map(c => c || 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[Math.random() * 26 | 0]) };
+}
+
+function wordSearch(root) {
+  const list = root.querySelector('ul'), board = root.querySelector('.board');
+  let cols = 0, rows = 0, game, found = [], start = null, dragging = false;
+  const cellAt = e => {
+    const box = board.getBoundingClientRect();
+    const clamp = (v, max) => Math.max(0, Math.min(max - 1, Math.floor(v)));
+    return [clamp((e.clientX - box.left) / box.width * cols, cols), clamp((e.clientY - box.top) / box.height * rows, rows)];
   };
-  const step = () => {
-    cells = cells.map((c, i) => {
-      const x = i % cols, y = i / cols | 0;
-      let n = 0;
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++)
-        if ((dx || dy) && cells[(y + dy + rows) % rows * cols + (x + dx + cols) % cols]) n++;
-      return c ? (n === 2 || n === 3 ? c : '') : n === 3 ? glyph() : '';
-    });
-    // When the board dies out or starts repeating itself, drop in some new life.
-    const state = cells.map(c => c ? 1 : 0).join('');
-    if (seen.includes(state) || cells.filter(Boolean).length < cells.length * .03) cells = cells.map(c => c || soup(.12));
-    seen = [state, ...seen].slice(0, 6);
-    draw();
+  // The straight line (across, down or diagonal) closest to what was dragged.
+  const line = ([x, y], [toX, toY]) => {
+    let dx = toX - x, dy = toY - y;
+    if (Math.abs(dx) >= 2 * Math.abs(dy)) dy = 0;
+    else if (Math.abs(dy) >= 2 * Math.abs(dx)) dx = 0;
+    let length = Math.max(Math.abs(dx), Math.abs(dy));
+    const sx = Math.sign(dx), sy = Math.sign(dy);
+    while (x + sx * length < 0 || x + sx * length >= cols || y + sy * length < 0 || y + sy * length >= rows) length--;
+    return { from: [x, y], to: [x + sx * length, y + sy * length], text: Array.from({ length: length + 1 }, (_, i) => game.cells[(y + sy * i) * cols + x + sx * i]).join('') };
   };
-  const run = () => {
-    clearInterval(timer);
-    if (visible && !document.hidden && !reduced.matches) timer = setInterval(step, STEP);
+  const stroke = ({ from, to }, cls) => `<line class="${cls}" x1="${from[0] + .5}" y1="${from[1] + .5}" x2="${to[0] + .5}" y2="${to[1] + .5}" vector-effect="non-scaling-stroke"/>`;
+  const paint = preview => {
+    board.querySelector('svg').innerHTML = found.map(f => stroke(f, 'found')).join('') + (preview ? stroke(preview, 'picking') : '');
+    list.innerHTML = game.words.map(w => `<li${found.some(f => f.word === w) ? ' class="found"' : ''}><span>${w}</span></li>`).join('');
+    root.querySelector('.count').textContent = `${found.length}/${game.words.length}`;
+    root.querySelector('.again').hidden = found.length < game.words.length;
   };
-  const resize = () => {
-    const width = canvas.clientWidth, height = canvas.clientHeight, ratio = devicePixelRatio || 1;
+  const fresh = () => {
+    const small = root.clientWidth < 600;
+    game = puzzle(cols, rows, small ? 6 : 9);
+    found = []; start = null;
+    board.style.setProperty('--cols', cols);
+    board.style.setProperty('--rows', rows);
+    board.innerHTML = `<svg viewBox="0 0 ${cols} ${rows}" preserveAspectRatio="none"></svg>${game.cells.map(c => `<span>${c}</span>`).join('')}`;
+    paint();
+  };
+  const pick = to => {
+    const picked = line(start, to);
+    const word = game.words.find(w => (w === picked.text || w === [...picked.text].reverse().join('')) && !found.some(f => f.word === w));
+    if (word) found.push({ ...picked, word });
+    start = null;
+    paint();
+  };
+  board.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    const cell = cellAt(e);
+    if (start) return pick(cell);
+    start = cell;
+    dragging = true;
+    if (e.pointerType === 'mouse') board.setPointerCapture(e.pointerId);
+    paint(line(start, cell));
+  });
+  board.addEventListener('pointermove', e => { if (start) paint(line(start, cellAt(e))); });
+  board.addEventListener('pointerup', e => {
+    if (!dragging) return;
+    dragging = false;
+    const cell = cellAt(e);
+    if (start && (cell[0] !== start[0] || cell[1] !== start[1])) pick(cell); // same letter: wait for the second tap
+  });
+  board.addEventListener('pointercancel', () => { dragging = false; start = null; paint(); }); // the finger was scrolling the page
+  root.querySelector('.again').addEventListener('click', fresh);
+  // The grid follows the size of the opening, but a puzzle that is being solved is never swapped.
+  new ResizeObserver(() => {
+    const { clientWidth: width, clientHeight: height } = board;
     if (!width || !height) return;
-    canvas.width = width * ratio;
-    canvas.height = height * ratio;
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.font = `500 13px InterPF, system-ui, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const w = Math.floor(width / SIZE), h = Math.floor(height / SIZE);
-    if (w !== cols || h !== rows) {
-      cells = Array.from({ length: w * h }, (_, i) => i % w < cols && (i / w | 0) < rows ? cells[(i / w | 0) * cols + i % w] : soup(.22));
-      cols = w; rows = h; seen = [];
-    }
-    draw();
-  };
-  const spawn = e => {
-    const box = canvas.getBoundingClientRect();
-    const x = Math.floor((e.clientX - box.left - (box.width - cols * SIZE) / 2) / SIZE);
-    const y = Math.floor((e.clientY - box.top - (box.height - rows * SIZE) / 2) / SIZE);
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      const i = (y + dy + rows) % rows * cols + (x + dx + cols) % cols;
-      if (Math.random() < .5) cells[i] ||= glyph();
-    }
-    draw();
-  };
-  canvas.addEventListener('pointermove', spawn);
-  canvas.addEventListener('pointerdown', spawn);
-  new ResizeObserver(resize).observe(canvas);
-  new IntersectionObserver(([e]) => { visible = e.isIntersecting; run(); }).observe(canvas);
-  document.addEventListener('visibilitychange', run);
-  document.fonts.ready.then(draw);
+    const size = root.clientWidth < 600 ? 26 : 30;
+    const w = Math.floor(width / size), h = Math.floor(height / size);
+    if ((w !== cols || h !== rows) && !found.length) { cols = w; rows = h; fresh(); }
+  }).observe(board);
 }
 
 // The home page is built once and then only hidden, so its videos and images don't load again.
@@ -479,7 +511,7 @@ function route() {
 
   const update = () => {
     renderHeader(project);
-    if (!project && !homeView) { homeView = view(); homeView.innerHTML = home(); life(homeView.querySelector('.life')); }
+    if (!project && !homeView) { homeView = view(); homeView.innerHTML = home(); wordSearch(homeView.querySelector('.hunt')); }
     if (homeView) homeView.hidden = !!project;
     caseViews.forEach(el => el.hidden = true);
     const caseView = project && caseFor(project);
