@@ -48,6 +48,21 @@ const ui = inner => `<div class="player">${inner}<button type="button" class="pl
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const VIMEO = 'https://player.vimeo.com';
 
+// Safari sometimes leaves a player laid out for the wrong size (picture too big and off centre).
+// Changing its width by a pixel and back makes it measure itself again. The extra pixel is clipped.
+function remeasure(...frames) {
+  frames.forEach(f => f.style.width = 'calc(100% + 1px)');
+  setTimeout(() => frames.forEach(f => f.style.width = ''), 120);
+}
+let remeasureTimer;
+function remeasureAll(wait = 250) {
+  clearTimeout(remeasureTimer);
+  remeasureTimer = setTimeout(() => remeasure(...[...app.querySelectorAll('.media iframe')].filter(f => f.offsetWidth)), wait);
+}
+addEventListener('resize', () => remeasureAll());
+addEventListener('pageshow', () => remeasureAll());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) remeasureAll(); });
+
 // Vimeo's own library, fetched only when a page has a Vimeo video.
 let sdk;
 function vimeo(frameEl) {
@@ -60,7 +75,11 @@ function vimeo(frameEl) {
   });
   return frameEl.api ||= sdk.then(Player => {
     const player = new Player(frameEl);
-    player.on('timeupdate', ({ seconds }) => seconds > .05 && frameEl.classList.add('live')); // lifts the still
+    player.on('timeupdate', ({ seconds }) => {
+      if (seconds <= .05 || frameEl.classList.contains('live')) return;
+      remeasure(frameEl);
+      setTimeout(() => frameEl.classList.add('live'), 150); // lifts the still once the size is right
+    });
     return player;
   });
 }
@@ -402,6 +421,7 @@ function route() {
     if (caseView) caseView.hidden = false;
     setTitle(project ? `${project.tab || project.title} — ${data.site.name}` : data.site.name);
     hydrate();
+    remeasureAll(800); // after the page transition
     // After the preloader, so the home's own videos come first. Skipped in data-saver mode.
     if (!project && !navigator.connection?.saveData) setTimeout(() => homeView.querySelectorAll('.work').forEach(c => warmer.observe(c)), 2500);
     requestAnimationFrame(spy);
