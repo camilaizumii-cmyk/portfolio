@@ -205,8 +205,10 @@ function renderHeader(project) {
   }
   const nav = `<nav class="nav" aria-label="Sections"><span class="dot" aria-hidden="true"></span><ul>
       ${['work','playground','about'].map(s => `<li><a href="#/" data-section="${s}">${s[0].toUpperCase() + s.slice(1)}</a></li>`).join('')}
+      ${unlocked ? '<li class="secret"><a href="#/arcade">Arcade</a></li>' : ''}
     </ul></nav>`;
   header.innerHTML = name + nav;
+  if (current === 'arcade') return; // no bio or e-mail over the games
   // Bio and e-mail live outside the sticky header: they scroll away with the page instead of floating over images.
   // The hidden name and menu only keep them in the same columns.
   intro.innerHTML = `<span class="ghost" aria-hidden="true">${esc(site.name)}</span>
@@ -236,10 +238,7 @@ function piece(m, i) {
 function home() {
   const a = data.about;
   return `
-  <div class="hunt">
-    <div class="hunt-words"><p>Find the words <span class="count muted"></span></p><ul></ul><button type="button" class="again" hidden><span class="link">New puzzle</span></button></div>
-    <div class="board" aria-hidden="true"></div>
-  </div>
+  <div class="opening" aria-hidden="true"></div>
   <section class="section" id="work"><h2>Selected Works</h2>${projectsFailed ? '<p class="muted">Projects could not be loaded (check projetos.json).</p>' : ''}<div class="works">
     ${data.projects.map((p, i) => `<a class="work reveal" style="--d:${(i % 2) * 80}ms" href="#/work/${esc(p.slug)}" data-slug="${esc(p.slug)}">
       <div class="media" style="background:${esc(p.color || '')}">${embed(p.cover) ? frame(embed(p.cover), p.title, false, i < 2) : media(p.cover, p.title, i < 2)}</div><span>${esc(p.title)}</span></a>`).join('')}
@@ -256,6 +255,7 @@ function home() {
     ${row('Links', `<div class="links">${(a.links || []).map(l => safeUrl(l.url)
         ? `<a class="link" href="${safeUrl(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>` : `<span>${esc(l.label)}</span>`).join('')}
       <a class="link" href="mailto:${esc(data.site.email)}">${esc(data.site.email)}</a></div>`)}
+    ${row('', '<a class="link" href="#/arcade">Wanna have fun?</a>')}
   </div></section>`;
 }
 
@@ -302,7 +302,7 @@ function hydrate() {
   observer?.disconnect();
   observer = new IntersectionObserver(list => list.forEach(e => {
     if (e.isIntersecting) e.target.classList.add('in');
-  }), { rootMargin: '0px 0px -5% 0px' });
+  }));
   app.querySelectorAll('.reveal, .hero').forEach(el => observer.observe(el));
   // A video counts as "on screen" once a third of it shows, and as gone only when none of it does.
   films?.disconnect();
@@ -351,111 +351,28 @@ function spy() {
   header.classList.toggle('compact', scrollY > 100);
   const links = [...header.querySelectorAll('.nav a')];
   if (!links.length) return;
+  const mark = index => {
+    links.forEach((a, i) => i === index ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'));
+    header.querySelector('.dot').style.transform = `translateY(${index * 15}px)`;
+  };
+  if (current === 'arcade') return mark(3);
+  const sections = links.filter(a => a.dataset.section);
   let index = 0;
-  links.forEach((a, i) => { if (document.getElementById(a.dataset.section).getBoundingClientRect().top < innerHeight * .45) index = i; });
-  if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) index = links.length - 1;
-  links.forEach((a, i) => i === index ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'));
-  header.querySelector('.dot').style.transform = `translateY(${index * 15}px)`;
+  sections.forEach((a, i) => { if (document.getElementById(a.dataset.section).getBoundingClientRect().top < innerHeight * .45) index = i; });
+  if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) index = sections.length - 1;
+  mark(index);
 }
 
-// Word search in the opening screen: design words, a new puzzle on every visit.
-// Drag over a word, or tap its first and last letter. Found words are marked in orange.
-const DESIGN_WORDS = ['KERNING', 'GRID', 'TYPOGRAPHY', 'BRAND', 'LAYOUT', 'PIXEL', 'VECTOR', 'LOGO', 'SERIF', 'MOCKUP', 'PALETTE', 'CONTRAST', 'MOTION', 'POSTER', 'GLYPH', 'LEADING', 'TRACKING', 'BEZIER', 'RASTER', 'HIERARCHY', 'WIREFRAME', 'PROTOTYPE', 'ICON', 'TYPEFACE', 'GRADIENT', 'MARGIN', 'BLEED', 'KEYFRAME', 'RENDER', 'SKETCH', 'EDITORIAL', 'PACKAGING', 'IDENTITY', 'SYMBOL', 'BASELINE', 'COMPOSITION', 'TEXTURE', 'STORYBOARD'];
-const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const DIRECTIONS = [[1, 0], [0, 1], [1, 1], [1, -1]]; // across, down and the two diagonals, always left to right or downwards
-
-function puzzle(cols, rows, count) {
-  const cells = Array(cols * rows).fill(''), words = [];
-  for (const word of shuffle([...DESIGN_WORDS])) {
-    if (words.length === count) break;
-    for (let tries = 0; tries < 300; tries++) {
-      const [dx, dy] = DIRECTIONS[Math.random() * DIRECTIONS.length | 0];
-      const x = Math.random() * cols | 0, y = Math.random() * rows | 0;
-      const endX = x + dx * (word.length - 1), endY = y + dy * (word.length - 1);
-      if (endX >= cols || endY < 0 || endY >= rows) continue;
-      const path = [...word].map((_, i) => (y + dy * i) * cols + x + dx * i);
-      if (path.some((c, i) => cells[c] && cells[c] !== word[i])) continue;
-      path.forEach((c, i) => cells[c] = word[i]);
-      words.push(word);
-      break;
-    }
-  }
-  return { words, cells: cells.map(c => c || 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[Math.random() * 26 | 0]) };
-}
-
-function wordSearch(root) {
-  const list = root.querySelector('ul'), board = root.querySelector('.board');
-  let cols = 0, rows = 0, game, found = [], start = null, dragging = false;
-  const cellAt = e => {
-    const box = board.getBoundingClientRect();
-    const clamp = (v, max) => Math.max(0, Math.min(max - 1, Math.floor(v)));
-    return [clamp((e.clientX - box.left) / box.width * cols, cols), clamp((e.clientY - box.top) / box.height * rows, rows)];
-  };
-  // The straight line (across, down or diagonal) closest to what was dragged.
-  const line = ([x, y], [toX, toY]) => {
-    let dx = toX - x, dy = toY - y;
-    if (Math.abs(dx) >= 2 * Math.abs(dy)) dy = 0;
-    else if (Math.abs(dy) >= 2 * Math.abs(dx)) dx = 0;
-    let length = Math.max(Math.abs(dx), Math.abs(dy));
-    const sx = Math.sign(dx), sy = Math.sign(dy);
-    while (x + sx * length < 0 || x + sx * length >= cols || y + sy * length < 0 || y + sy * length >= rows) length--;
-    return { from: [x, y], to: [x + sx * length, y + sy * length], text: Array.from({ length: length + 1 }, (_, i) => game.cells[(y + sy * i) * cols + x + sx * i]).join('') };
-  };
-  // A highlighter mark: a sharp-cornered band from the first letter to the last, in grid units.
-  const mark = ({ from, to }, cls) => {
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    const ux = length ? (to[0] - from[0]) / length : 1, uy = length ? (to[1] - from[1]) / length : 0;
-    const corner = ([x, y], along, across) => `${x + .5 + ux * along - uy * across},${y + .5 + uy * along + ux * across}`;
-    return `<polygon class="${cls}" points="${corner(from, -.42, -.34)} ${corner(to, .42, -.34)} ${corner(to, .42, .34)} ${corner(from, -.42, .34)}"/>`;
-  };
-  const paint = preview => {
-    board.querySelector('svg').innerHTML = found.map(f => mark(f, 'found')).join('') + (preview ? mark(preview, 'picking') : '');
-    list.innerHTML = game.words.map(w => `<li${found.some(f => f.word === w) ? ' class="found"' : ''}><span>${w}</span></li>`).join('');
-    root.querySelector('.count').textContent = `${found.length}/${game.words.length}`;
-    root.querySelector('.again').hidden = found.length < game.words.length;
-  };
-  const fresh = () => {
-    const small = root.clientWidth < 600;
-    game = puzzle(cols, rows, small ? 6 : 9);
-    found = []; start = null;
-    board.style.setProperty('--cols', cols);
-    board.style.setProperty('--rows', rows);
-    board.innerHTML = `<svg viewBox="0 0 ${cols} ${rows}" preserveAspectRatio="none"></svg>${game.cells.map(c => `<span>${c}</span>`).join('')}`;
-    paint();
-  };
-  const pick = to => {
-    const picked = line(start, to);
-    const word = game.words.find(w => (w === picked.text || w === [...picked.text].reverse().join('')) && !found.some(f => f.word === w));
-    if (word) found.push({ ...picked, word });
-    start = null;
-    paint();
-  };
-  board.addEventListener('pointerdown', e => {
-    if (e.button) return;
-    const cell = cellAt(e);
-    if (start) return pick(cell);
-    start = cell;
-    dragging = true;
-    if (e.pointerType === 'mouse') board.setPointerCapture(e.pointerId);
-    paint(line(start, cell));
-  });
-  board.addEventListener('pointermove', e => { if (start) paint(line(start, cellAt(e))); });
-  board.addEventListener('pointerup', e => {
-    if (!dragging) return;
-    dragging = false;
-    const cell = cellAt(e);
-    if (start && (cell[0] !== start[0] || cell[1] !== start[1])) pick(cell); // same letter: wait for the second tap
-  });
-  board.addEventListener('pointercancel', () => { dragging = false; start = null; paint(); }); // the finger was scrolling the page
-  root.querySelector('.again').addEventListener('click', fresh);
-  // The grid follows the size of the opening, but a puzzle that is being solved is never swapped.
-  new ResizeObserver(() => {
-    const { clientWidth: width, clientHeight: height } = board;
-    if (!width || !height) return;
-    const size = root.clientWidth < 600 ? 26 : 30;
-    const w = Math.floor(width / size), h = Math.floor(height / size);
-    if ((w !== cols || h !== rows) && !found.length) { cols = w; rows = h; fresh(); }
-  }).observe(board);
+// The secret page: found through "Wanna have fun?" in About, and in the menu from then on (remembered).
+let arcadeView, unlocked = false;
+try { unlocked = localStorage.getItem('arcade') === '1'; } catch {}
+function openArcade() {
+  unlocked = true;
+  try { localStorage.setItem('arcade', '1'); } catch {}
+  if (arcadeView) return;
+  arcadeView = view();
+  import('./arcade.js?v=20261228e').then(m => m.arcade(arcadeView))
+    .catch(() => { arcadeView.textContent = 'The arcade could not be loaded. Please reload the page.'; });
 }
 
 // The home page is built once and then only hidden, so its videos and images don't load again.
@@ -507,33 +424,36 @@ function route() {
   const project = slug && data.projects.find(p => p.slug === decodeURIComponent(slug));
   const from = current;
   if (from === '') homeScroll = scrollY;
-  current = project ? project.slug : '';
+  const arcade = location.hash === '#/arcade';
+  current = project ? project.slug : arcade ? 'arcade' : '';
   if (lightbox.open) lightbox.close();
 
   // The cover that was clicked (or that we return to) morphs into the case hero.
   const name = el => el && (el.style.viewTransitionName = 'hero');
   const card = s => homeView?.querySelector(`.work[data-slug="${CSS.escape(s)}"] .media`);
-  if (from === '' && current) name(card(current));
+  if (from === '' && project) name(card(current));
 
   const update = () => {
+    if (arcade) openArcade();
     renderHeader(project);
-    if (!project && !homeView) { homeView = view(); homeView.innerHTML = home(); wordSearch(homeView.querySelector('.hunt')); }
-    if (homeView) homeView.hidden = !!project;
+    if (!project && !arcade && !homeView) { homeView = view(); homeView.innerHTML = home(); }
+    if (homeView) homeView.hidden = !!project || arcade;
+    if (arcadeView) arcadeView.hidden = !arcade;
     caseViews.forEach(el => el.hidden = true);
     const caseView = project && caseFor(project);
     if (caseView) caseView.hidden = false;
-    setTitle(project ? `${project.tab || project.title} — ${data.site.name}` : data.site.name);
+    setTitle(project ? `${project.tab || project.title} — ${data.site.name}` : arcade ? `Arcade — ${data.site.name}` : data.site.name);
     hydrate();
     remeasureAll(800); // after the page transition
     // After the preloader, so the home's own videos come first. Skipped in data-saver mode.
-    if (!project && !navigator.connection?.saveData) setTimeout(() => homeView.querySelectorAll('.work').forEach(c => warmer.observe(c)), 2500);
+    if (current === '' && !navigator.connection?.saveData) setTimeout(() => homeView.querySelectorAll('.work').forEach(c => warmer.observe(c)), 2500);
     requestAnimationFrame(spy);
-    if (project) { name(caseView.querySelector('.hero')); scrollTo({ top: 0, behavior: 'instant' }); }
+    if (project || arcade) { name(caseView?.querySelector('.hero')); scrollTo({ top: 0, behavior: 'instant' }); spy(); }
     else {
       if (pendingSection) goTo(pendingSection, false);
       else scrollTo({ top: homeScroll, behavior: 'instant' });
       pendingSection = null;
-      if (from) { const c = card(from); name(c); c?.closest('.reveal').classList.add('in'); }
+      if (from && from !== 'arcade') { const c = card(from); name(c); c?.closest('.reveal').classList.add('in'); }
       spy();
     }
     if (from !== null) app.focus({ preventScroll: true });

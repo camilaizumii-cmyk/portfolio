@@ -69,8 +69,39 @@ a.link:hover,button:hover>.link,button:focus-visible>.link,.link:focus-visible{b
 .media iframe.live+img.poster{opacity:0}
 .media iframe:not(.live):has(+img.poster){opacity:.001}
 
-/* Home. The opening fills the screen but leaves the start of the projects in view (190px), plus 10%. */
-.hunt{display:grid;grid-template-columns:150px minmax(0,1fr);gap:var(--gap);height:calc((100svh - 105px - 190px) * 1.1);min-height:264px;-webkit-user-select:none;user-select:none}
+/* The opening: blank for now. It fills the screen and leaves the start of the projects in view. */
+.opening{height:calc((100svh - 105px - 190px) * 1.155);min-height:277px}
+
+/* Arcade */
+.arcade{display:flex;flex-direction:column;gap:20px}
+.arcade h1{font-size:24px;line-height:29px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px 20px}
+.tabs button{color:var(--muted);transition:color .3s}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected="true"]{color:var(--ink);background:var(--mark)}
+.game{display:flex;flex-direction:column;align-items:center;gap:15px}
+.sudoku{display:grid;grid-template-columns:repeat(9,1fr);width:min(100%,440px,calc(100svh - 300px));min-width:min(100%,300px);aspect-ratio:1;border:1px solid var(--ink)}
+.sudoku button{border-right:1px solid var(--line);border-bottom:1px solid var(--line);font-size:16px;aspect-ratio:1;min-width:0}
+.sudoku button:nth-child(9n){border-right:0}
+.sudoku button:nth-child(9n+3),.sudoku button:nth-child(9n+6){border-right-color:var(--ink)}
+.sudoku button:nth-child(n+19):nth-child(-n+27),.sudoku button:nth-child(n+46):nth-child(-n+54){border-bottom-color:var(--ink)}
+.sudoku button:nth-child(n+73){border-bottom:0}
+.sudoku button:not(.given){color:#ff5e00}
+.sudoku button.selected{background:var(--mark);color:var(--ink)}
+.sudoku button.wrong{text-decoration:line-through;background:rgba(255,0,0,.14)}
+.maze{width:min(100%,900px,calc((100svh - 300px) * 1.8));min-width:min(100%,300px);touch-action:none;cursor:pointer}
+.maze svg{display:block;width:100%;height:auto}
+.maze path{fill:none;stroke:var(--ink);stroke-width:.08;stroke-linecap:square}
+.maze .goal{fill:var(--mark);stroke:var(--accent);stroke-width:.06}
+.player-dot{fill:var(--accent);transition:transform .12s linear}
+.pad{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.pad button{min-width:32px;height:32px;padding:0 8px;border:1px solid var(--line);transition:background-color .2s}
+.pad button:active{background:var(--mark)}
+.arrows{display:none}
+.secret{animation:unlock .8s var(--ease) both}
+@keyframes unlock{from{opacity:0;transform:translateX(8px)}}
+
+.hunt{display:grid;grid-template-columns:150px minmax(0,1fr);gap:var(--gap);height:calc(100svh - 205px);min-height:420px;-webkit-user-select:none;user-select:none}
 .hunt-words{display:flex;flex-direction:column;align-items:flex-start;gap:15px}
 .hunt-words ul{list-style:none;display:flex;flex-direction:column;gap:2px}
 .hunt-words li span{padding:0 3px;margin:0 -3px;background:linear-gradient(var(--mark),var(--mark)) no-repeat 0 0/0 100%;transition:background-size .45s var(--ease)}
@@ -169,7 +200,15 @@ a.link:hover,button:hover>.link,button:focus-visible>.link,.link:focus-visible{b
   :root{--pad:16px}
   #app{margin-top:95px}
   .header:has(.nav)~#app{margin-top:55px}
-  .hunt{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:15px;height:calc((100svh - 71px - 170px) * 1.1)}
+  .opening{height:calc((100svh - 71px - 170px) * 1.155)}
+  .maze{width:min(100%,calc((100svh - 365px) * .73));min-width:240px}
+  .arrows{display:grid;grid-template-columns:repeat(3,48px);grid-template-areas:". up ." "left down right"}
+  .arrows button{height:44px}
+  .arrows [data-move="up"]{grid-area:up}
+  .arrows [data-move="left"]{grid-area:left}
+  .arrows [data-move="down"]{grid-area:down}
+  .arrows [data-move="right"]{grid-area:right}
+  .hunt{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:15px;height:calc(100svh - 190px)}
   .hunt-words{gap:6px}
   .hunt-words ul{flex-direction:row;flex-wrap:wrap;gap:2px 12px}
   .section+.section{margin-top:80px}
