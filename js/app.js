@@ -512,31 +512,6 @@ Promise.all([
   if (e.target.closest?.('.media, .lightbox, img, video')) e.preventDefault();
 }));
 
-// Over a project, a mouse/trackpad pointer is replaced by a "View" circle. Elsewhere it stays normal.
-if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
-  const view = document.createElement('div');
-  view.className = 'view';
-  view.setAttribute('aria-hidden', 'true');
-  view.innerHTML = '<span>View</span>';
-  document.body.append(view);
-  let x = -1, y = -1;
-  // One switch for both, so the circle and the hidden pointer can never get out of step.
-  const set = on => { view.classList.toggle('on', on); document.documentElement.classList.toggle('viewing', on); };
-  const show = el => set(!!el?.closest('.work'));
-  addEventListener('pointermove', e => {
-    if (e.pointerType !== 'mouse') return;
-    x = e.clientX; y = e.clientY;
-    view.style.translate = `${x}px ${y}px`;
-    show(e.target);
-  });
-  // The page can move under a still mouse (scroll, navigation).
-  const check = () => x >= 0 && show(document.elementFromPoint(x, y));
-  addEventListener('scroll', check, { passive: true });
-  addEventListener('hashchange', () => { set(false); setTimeout(check, 600); });
-  document.documentElement.addEventListener('pointerleave', () => set(false));
-  addEventListener('blur', () => set(false));
-}
-
 // Preloader: at least 2s, then until the home videos on screen are running, never more than 3.5s.
 // Leaving, the name travels to its place in the header and the white fades to reveal the page.
 const preloader = document.getElementById('preloader');
