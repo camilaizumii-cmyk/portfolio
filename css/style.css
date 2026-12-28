@@ -52,7 +52,7 @@ a.link:hover,button:hover>.link,button:focus-visible>.link,.link:focus-visible{b
 }
 
 #app{margin-top:165px}
-.header:has(.nav)~#app{margin-top:195px}
+.header:has(.nav)~#app{margin-top:85px}
 .section{padding-top:20px;scroll-margin-top:60px}
 .section+.section{margin-top:150px}
 .section>h2{margin-bottom:20px}
@@ -69,7 +69,8 @@ a.link:hover,button:hover>.link,button:focus-visible>.link,.link:focus-visible{b
 .media iframe.live+img.poster{opacity:0}
 .media iframe:not(.live):has(+img.poster){opacity:.001}
 
-/* Home */
+/* Home. The opening fills the screen but leaves the start of the projects in view (190px). */
+.life{display:block;width:100%;height:calc(100svh - 105px - 190px);min-height:240px;touch-action:pan-y}
 .works{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px var(--gap)}
 .work .media{aspect-ratio:16/9}
 .work span{display:block;margin-top:6px;transition:transform .45s var(--ease)}
@@ -158,7 +159,8 @@ a.link:hover,button:hover>.link,button:focus-visible>.link,.link:focus-visible{b
 @media (max-width:640px){
   :root{--pad:16px}
   #app{margin-top:95px}
-  .header:has(.nav)~#app{margin-top:125px}
+  .header:has(.nav)~#app{margin-top:55px}
+  .life{height:calc(100svh - 71px - 170px)}
   .section+.section{margin-top:80px}
   .email,.spacer{display:none}
   .nav a{min-height:15px}

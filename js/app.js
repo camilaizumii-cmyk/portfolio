@@ -236,6 +236,7 @@ function piece(m, i) {
 function home() {
   const a = data.about;
   return `
+  <canvas class="life" aria-hidden="true"></canvas>
   <section class="section" id="work"><h2>Selected Works</h2>${projectsFailed ? '<p class="muted">Projects could not be loaded (check projetos.json).</p>' : ''}<div class="works">
     ${data.projects.map((p, i) => `<a class="work reveal" style="--d:${(i % 2) * 80}ms" href="#/work/${esc(p.slug)}" data-slug="${esc(p.slug)}">
       <div class="media" style="background:${esc(p.color || '')}">${embed(p.cover) ? frame(embed(p.cover), p.title, false, i < 2) : media(p.cover, p.title, i < 2)}</div><span>${esc(p.title)}</span></a>`).join('')}
@@ -337,7 +338,7 @@ function hydrate() {
   });
 }
 
-const sectionTop = id => id === 'top' || id === 'work' ? 0 : document.getElementById(id).getBoundingClientRect().top + scrollY - 40;
+const sectionTop = id => id === 'top' ? 0 : document.getElementById(id).getBoundingClientRect().top + scrollY - 40;
 function goTo(id, smooth = true) {
   scrollTo({ top: sectionTop(id), behavior: smooth && !reduced.matches ? 'smooth' : 'instant' });
 }
@@ -352,6 +353,71 @@ function spy() {
   if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) index = links.length - 1;
   links.forEach((a, i) => i === index ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'));
   header.querySelector('.dot').style.transform = `translateY(${index * 15}px)`;
+}
+
+// Conway's Game of Life drawn with characters, in the opening screen. The pointer brings cells to life.
+// It only runs while on screen; with "reduce motion" it shows a single still generation.
+function life(canvas) {
+  const SIZE = 16, STEP = 130, GLYPHS = '!@#$%&';
+  const ctx = canvas.getContext('2d');
+  let cols = 0, rows = 0, cells = [], seen = [], timer, visible = false;
+  const glyph = () => GLYPHS[Math.random() * GLYPHS.length | 0];
+  const soup = density => Math.random() < density ? glyph() : '';
+  const draw = () => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const left = (canvas.clientWidth - cols * SIZE) / 2 + SIZE / 2, top = (canvas.clientHeight - rows * SIZE) / 2 + SIZE / 2;
+    cells.forEach((c, i) => c && ctx.fillText(c, left + i % cols * SIZE, top + (i / cols | 0) * SIZE));
+  };
+  const step = () => {
+    cells = cells.map((c, i) => {
+      const x = i % cols, y = i / cols | 0;
+      let n = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++)
+        if ((dx || dy) && cells[(y + dy + rows) % rows * cols + (x + dx + cols) % cols]) n++;
+      return c ? (n === 2 || n === 3 ? c : '') : n === 3 ? glyph() : '';
+    });
+    // When the board dies out or starts repeating itself, drop in some new life.
+    const state = cells.map(c => c ? 1 : 0).join('');
+    if (seen.includes(state) || cells.filter(Boolean).length < cells.length * .03) cells = cells.map(c => c || soup(.12));
+    seen = [state, ...seen].slice(0, 6);
+    draw();
+  };
+  const run = () => {
+    clearInterval(timer);
+    if (visible && !document.hidden && !reduced.matches) timer = setInterval(step, STEP);
+  };
+  const resize = () => {
+    const width = canvas.clientWidth, height = canvas.clientHeight, ratio = devicePixelRatio || 1;
+    if (!width || !height) return;
+    canvas.width = width * ratio;
+    canvas.height = height * ratio;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.font = `500 13px InterPF, system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const w = Math.floor(width / SIZE), h = Math.floor(height / SIZE);
+    if (w !== cols || h !== rows) {
+      cells = Array.from({ length: w * h }, (_, i) => i % w < cols && (i / w | 0) < rows ? cells[(i / w | 0) * cols + i % w] : soup(.22));
+      cols = w; rows = h; seen = [];
+    }
+    draw();
+  };
+  const spawn = e => {
+    const box = canvas.getBoundingClientRect();
+    const x = Math.floor((e.clientX - box.left - (box.width - cols * SIZE) / 2) / SIZE);
+    const y = Math.floor((e.clientY - box.top - (box.height - rows * SIZE) / 2) / SIZE);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const i = (y + dy + rows) % rows * cols + (x + dx + cols) % cols;
+      if (Math.random() < .5) cells[i] ||= glyph();
+    }
+    draw();
+  };
+  canvas.addEventListener('pointermove', spawn);
+  canvas.addEventListener('pointerdown', spawn);
+  new ResizeObserver(resize).observe(canvas);
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; run(); }).observe(canvas);
+  document.addEventListener('visibilitychange', run);
+  document.fonts.ready.then(draw);
 }
 
 // The home page is built once and then only hidden, so its videos and images don't load again.
@@ -413,7 +479,7 @@ function route() {
 
   const update = () => {
     renderHeader(project);
-    if (!project && !homeView) { homeView = view(); homeView.innerHTML = home(); }
+    if (!project && !homeView) { homeView = view(); homeView.innerHTML = home(); life(homeView.querySelector('.life')); }
     if (homeView) homeView.hidden = !!project;
     caseViews.forEach(el => el.hidden = true);
     const caseView = project && caseFor(project);
