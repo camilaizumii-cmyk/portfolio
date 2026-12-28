@@ -263,12 +263,13 @@ function casePage(p) {
   const links = p.links.length ? `<div class="row reveal"><h2>Links</h2><div class="links">${p.links.map(([l, u]) =>
     `<a class="link" href="${u}" target="_blank" rel="noopener">${l}</a>`).join('')}</div></div>` : '';
   const rec = p.recognition?.length ? `<div class="row"><h2>Recognition</h2>${entries(p.recognition)}</div>` : '';
-  const foot = [['My role', p.role], ['Team', p.team]].filter(x => x[1])
-    .map(([l, t]) => `<div class="row reveal"><h2>${l}</h2><p class="pre narrow">${esc(t)}</p></div>`).join('');
+  const credit = (label, value, cls = '') => value ? `<div class="row${cls}"><h2>${label}</h2><p class="pre narrow">${esc(value)}</p></div>` : '';
+  const foot = credit('Team', p.team, ' reveal');
   return `<article class="case">
     <div class="rows">
       <div class="row"><div><h1>${esc(p.title)}</h1><p class="muted">${esc(p.client)}</p></div><p class="pre narrow">${esc(p.description)}</p></div>
       ${rec}
+      ${credit('My role', p.role)}
     </div>
     ${gallery ? `<div class="blocks">${gallery}</div>` : ''}
     ${foot || links ? `<div class="rows">${foot}${links}</div>` : ''}
