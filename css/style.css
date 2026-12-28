@@ -60,6 +60,7 @@ a.link:hover,button:hover>.link,button:focus-visible>.link,.link:focus-visible{b
 .stack{display:flex;flex-direction:column;gap:10px}
 .who{max-width:330px}
 .links{display:flex;flex-direction:column;gap:2px;align-items:flex-start}
+@media (max-width:640px){.spacer{display:none}}
 
 .case{display:flex;flex-direction:column;gap:50px}
 .case h1{font-size:24px;line-height:29px}

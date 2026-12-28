@@ -166,7 +166,7 @@ function normalize(raw) {
       cover: text(p.capa) || file || '', caseCover: text(p.capa_case), midia,
       recognition: list(p.premios).map(r => ({ title: text(r.titulo), detail: text(r.detalhe) })).filter(r => r.title || r.detail),
       role: text(p.papel), team: text(p.equipe),
-      links: [['Ver projeto', safeUrl(text(p.link_projeto))], ['Repositório', safeUrl(text(p.link_repositorio))]].filter(l => l[1])
+      links: [[String(p.link_projeto).includes('behance.net') ? 'See the full case on Behance' : 'See the full case', safeUrl(text(p.link_projeto))], ['Repository', safeUrl(text(p.link_repositorio))]].filter(l => l[1])
     };
   });
 }
@@ -260,8 +260,8 @@ function casePage(p) {
     else rows.push({ size, items: [html] });
   });
   const gallery = rows.map(r => r.size === 1 ? r.items[0] : `<div class="${r.size === 2 ? 'pair' : 'trio'}">${r.items.join('')}</div>`).join('');
-  const links = p.links.length ? `<div class="row reveal"><h2>Links</h2><div class="links">${p.links.map(([l, u]) =>
-    `<a class="link" href="${u}" target="_blank" rel="noopener">${l}</a>`).join('')}</div></div>` : '';
+  const links = p.links.length ? `<div class="row reveal"><span class="spacer"></span><div class="links">${p.links.map(([l, u]) =>
+    `<a class="link" href="${u}" target="_blank" rel="noopener">${l} ↗\uFE0E</a>`).join('')}</div></div>` : '';
   const rec = p.recognition?.length ? `<div class="row"><h2>Recognition</h2>${entries(p.recognition)}</div>` : '';
   const credit = (label, value, cls = '') => value ? `<div class="row${cls}"><h2>${label}</h2><p class="pre narrow">${esc(value)}</p></div>` : '';
   const foot = credit('Team', p.team, ' reveal');
