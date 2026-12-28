@@ -261,7 +261,7 @@ function casePage(p) {
   });
   const gallery = rows.map(r => r.size === 1 ? r.items[0] : `<div class="${r.size === 2 ? 'pair' : 'trio'}">${r.items.join('')}</div>`).join('');
   const links = p.links.length ? `<div class="row reveal"><span class="spacer"></span><div class="links">${p.links.map(([l, u]) =>
-    `<a class="link" href="${u}" target="_blank" rel="noopener">${l} ↗\uFE0E</a>`).join('')}</div></div>` : '';
+    `<a class="link" href="${u}" target="_blank" rel="noopener">${l}</a>`).join('')}</div></div>` : '';
   const rec = p.recognition?.length ? `<div class="row"><h2>Recognition</h2>${entries(p.recognition)}</div>` : '';
   const credit = (label, value, cls = '') => value ? `<div class="row${cls}"><h2>${label}</h2><p class="pre narrow">${esc(value)}</p></div>` : '';
   const foot = credit('Team', p.team, ' reveal');
