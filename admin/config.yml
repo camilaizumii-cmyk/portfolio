@@ -132,10 +132,6 @@ collections:
         label: Link do projeto
         widget: string
         required: false
-      - name: link_repositorio
-        label: Link do repositório
-        widget: string
-        required: false
   - name: playground
     label: Playground
     file: playground.json

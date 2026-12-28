@@ -1,7 +1,6 @@
 const app = document.getElementById('app');
 const header = document.getElementById('header');
-// Created if an older cached index.html doesn't have it yet.
-const intro = document.getElementById('intro') || header.insertAdjacentElement('afterend', Object.assign(document.createElement('div'), { id: 'intro', className: 'intro' }));
+const intro = document.getElementById('intro');
 const lightbox = document.getElementById('lightbox');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 let data, homeScroll = 0, current = null, pendingSection = null, observer, loader, films, ahead, players, posters = {}, ticking = false;
@@ -39,7 +38,6 @@ function frame(player, title, sound, eager = false) {
 }
 // YouTube players only understand messages.
 const tell = (f, func, args = []) => f.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), new URL(f.src).origin);
-const projects = () => data.projects;
 
 const ui = inner => `<div class="player">${inner}<button type="button" class="player-hit" data-do="toggle" aria-label="Play or pause" tabindex="-1"></button>
   <div class="player-bar"><button type="button" data-do="toggle" class="player-play"><span>Play</span></button>
@@ -185,10 +183,12 @@ function normalize(raw) {
       cover: text(p.capa) || file || '', caseCover: text(p.capa_case), midia,
       recognition: list(p.premios).map(r => ({ title: text(r.titulo), detail: text(r.detalhe) })).filter(r => r.title || r.detail),
       role: text(p.papel), team: text(p.equipe),
-      links: [[String(p.link_projeto).includes('behance.net') ? 'See the full case on Behance' : String(p.link_projeto).includes('dandad.org') ? 'See the full case on D&amp;AD Archive' : 'See the full case', safeUrl(text(p.link_projeto))], ['Repository', safeUrl(text(p.link_repositorio))]].filter(l => l[1])
+      link: safeUrl(text(p.link_projeto))
     };
   });
 }
+const linkLabel = url => url.includes('behance.net') ? 'See the full case on Behance'
+  : url.includes('dandad.org') ? 'See the full case on D&amp;AD Archive' : 'See the full case';
 const arrow = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M13 7H1.5M7 1.5 1.5 7 7 12.5"/></svg>';
 
 function renderHeader(project) {
@@ -196,8 +196,8 @@ function renderHeader(project) {
   const name = `<a class="name" href="#/" data-section="top">${esc(site.name)}</a>`;
   intro.innerHTML = '';
   if (project) {
-    const list = projects(), i = list.indexOf(project), n = list.length;
-    const prev = list[(i - 1 + n) % n], next = list[(i + 1) % n];
+    const all = data.projects, i = all.indexOf(project), n = all.length;
+    const prev = all[(i - 1 + n) % n], next = all[(i + 1) % n];
     header.innerHTML = name + (n > 1 ? `<nav class="pager" aria-label="Projects">
       <a class="prev" href="#/work/${esc(prev.slug)}" aria-label="Previous: ${esc(prev.title)}">${arrow}<span>Previous</span></a>
       <a class="next" href="#/work/${esc(next.slug)}" aria-label="Next: ${esc(next.title)}"><span>Next</span>${arrow}</a></nav>` : '');
@@ -237,7 +237,7 @@ function home() {
   const a = data.about;
   return `
   <section class="section" id="work"><h2>Selected Works</h2>${projectsFailed ? '<p class="muted">Projects could not be loaded (check projetos.json).</p>' : ''}<div class="works">
-    ${projects().map((p, i) => `<a class="work reveal" style="--d:${(i % 2) * 80}ms" href="#/work/${esc(p.slug)}" data-slug="${esc(p.slug)}">
+    ${data.projects.map((p, i) => `<a class="work reveal" style="--d:${(i % 2) * 80}ms" href="#/work/${esc(p.slug)}" data-slug="${esc(p.slug)}">
       <div class="media" style="background:${esc(p.color || '')}">${embed(p.cover) ? frame(embed(p.cover), p.title, false, i < 2) : media(p.cover, p.title, i < 2)}</div><span>${esc(p.title)}</span></a>`).join('')}
   </div></section>
   <section class="section" id="playground" aria-label="Playground"><h2 class="blank" aria-hidden="true">&nbsp;</h2>${playgroundFailed ? '<p class="muted">Playground could not be loaded (check playground.json).</p>' : ''}<div class="playground">
@@ -279,8 +279,7 @@ function casePage(p) {
     else rows.push({ size, items: [html] });
   });
   const gallery = rows.map(r => r.size === 1 ? r.items[0] : `<div class="${r.size === 2 ? 'pair' : 'trio'}">${r.items.join('')}</div>`).join('');
-  const links = p.links.length ? `<div class="row reveal"><span class="spacer"></span><div class="links">${p.links.map(([l, u]) =>
-    `<a class="link" href="${u}" target="_blank" rel="noopener">${l}</a>`).join('')}</div></div>` : '';
+  const more = p.link ? `<div class="row reveal"><span class="spacer"></span><div class="links"><a class="link" href="${p.link}" target="_blank" rel="noopener">${linkLabel(p.link)}</a></div></div>` : '';
   const rec = p.recognition?.length ? `<div class="row"><h2>Recognition</h2>${entries(p.recognition)}</div>` : '';
   const credit = (label, value, cls = '') => value ? `<div class="row${cls}"><h2>${label}</h2><p class="pre narrow">${esc(value)}</p></div>` : '';
   const foot = credit('Team', p.team, ' reveal');
@@ -291,7 +290,7 @@ function casePage(p) {
       ${credit('My role', p.role)}
     </div>
     ${gallery ? `<div class="blocks">${gallery}</div>` : ''}
-    ${foot || links ? `<div class="rows">${foot}${links}</div>` : ''}
+    ${foot || more ? `<div class="rows">${foot}${more}</div>` : ''}
   </article>`;
 }
 
@@ -372,7 +371,7 @@ function caseFor(project) {
 }
 // Gets a case's first video ready, paused at the start, while the visitor is still on the home.
 function warm(slug) {
-  const project = projects().find(p => p.slug === slug);
+  const project = data.projects.find(p => p.slug === slug);
   const film = project && caseFor(project).querySelector('.hero iframe[data-auto]');
   if (!film || film.src) return;
   film.dataset.on = '';
@@ -401,7 +400,7 @@ function setTitle(title) {
 }
 function route() {
   const slug = location.hash.match(/^#\/work\/(.+)$/)?.[1];
-  const project = slug && projects().find(p => p.slug === decodeURIComponent(slug));
+  const project = slug && data.projects.find(p => p.slug === decodeURIComponent(slug));
   const from = current;
   if (from === '') homeScroll = scrollY;
   current = project ? project.slug : '';
