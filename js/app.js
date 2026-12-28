@@ -401,9 +401,15 @@ function wordSearch(root) {
     while (x + sx * length < 0 || x + sx * length >= cols || y + sy * length < 0 || y + sy * length >= rows) length--;
     return { from: [x, y], to: [x + sx * length, y + sy * length], text: Array.from({ length: length + 1 }, (_, i) => game.cells[(y + sy * i) * cols + x + sx * i]).join('') };
   };
-  const stroke = ({ from, to }, cls) => `<line class="${cls}" x1="${from[0] + .5}" y1="${from[1] + .5}" x2="${to[0] + .5}" y2="${to[1] + .5}" vector-effect="non-scaling-stroke"/>`;
+  // A highlighter mark: a sharp-cornered band from the first letter to the last, in grid units.
+  const mark = ({ from, to }, cls) => {
+    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const ux = length ? (to[0] - from[0]) / length : 1, uy = length ? (to[1] - from[1]) / length : 0;
+    const corner = ([x, y], along, across) => `${x + .5 + ux * along - uy * across},${y + .5 + uy * along + ux * across}`;
+    return `<polygon class="${cls}" points="${corner(from, -.42, -.34)} ${corner(to, .42, -.34)} ${corner(to, .42, .34)} ${corner(from, -.42, .34)}"/>`;
+  };
   const paint = preview => {
-    board.querySelector('svg').innerHTML = found.map(f => stroke(f, 'found')).join('') + (preview ? stroke(preview, 'picking') : '');
+    board.querySelector('svg').innerHTML = found.map(f => mark(f, 'found')).join('') + (preview ? mark(preview, 'picking') : '');
     list.innerHTML = game.words.map(w => `<li${found.some(f => f.word === w) ? ' class="found"' : ''}><span>${w}</span></li>`).join('');
     root.querySelector('.count').textContent = `${found.length}/${game.words.length}`;
     root.querySelector('.again').hidden = found.length < game.words.length;

@@ -1,5 +1,5 @@
 @font-face{font-family:"InterPF";src:url(../assets/fonts/inter-medium.woff2) format("woff2");font-weight:500;font-display:swap}
-:root{--ink:#000;--muted:#bbb;--line:#e5e5e5;--box:#d9d9d9;--accent:#ff5e00;--pad:20px;--gap:8px;--ease:cubic-bezier(.22,1,.36,1)}
+:root{--ink:#000;--muted:#bbb;--line:#e5e5e5;--box:#d9d9d9;--accent:#ff5e00;--mark:rgba(255,94,0,.35);--pad:20px;--gap:8px;--ease:cubic-bezier(.22,1,.36,1)}
 *{box-sizing:border-box;margin:0;padding:0}
 html{background:#fff;scrollbar-gutter:stable;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{background:#fff;color:var(--ink);font:500 12px/15px "InterPF",Inter,system-ui,sans-serif;letter-spacing:-.04em;padding:var(--pad) var(--pad) 150px;-webkit-font-smoothing:antialiased}
@@ -73,13 +73,13 @@ a.link:hover,button:hover>.link,button:focus-visible>.link,.link:focus-visible{b
 .hunt{display:grid;grid-template-columns:150px minmax(0,1fr);gap:var(--gap);height:calc((100svh - 105px - 190px) * 1.1);min-height:264px;-webkit-user-select:none;user-select:none}
 .hunt-words{display:flex;flex-direction:column;align-items:flex-start;gap:15px}
 .hunt-words ul{list-style:none;display:flex;flex-direction:column;gap:2px}
-.hunt-words li span{padding:0 3px;margin:0 -3px;background:linear-gradient(var(--accent),var(--accent)) no-repeat 0 0/0 100%;transition:background-size .45s var(--ease)}
+.hunt-words li span{padding:0 3px;margin:0 -3px;background:linear-gradient(var(--mark),var(--mark)) no-repeat 0 0/0 100%;transition:background-size .45s var(--ease)}
 .hunt-words li.found span{background-size:100% 100%}
 .board{position:relative;display:grid;grid-template-columns:repeat(var(--cols),1fr);grid-template-rows:repeat(var(--rows),1fr);min-width:0;min-height:0;cursor:pointer;touch-action:manipulation}
 .board>span{position:relative;display:grid;place-items:center;font-size:13px}
 .board svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
-.board line{stroke:var(--accent);stroke-width:21px;stroke-linecap:round}
-.board line.picking{opacity:.35}
+.board polygon{fill:var(--mark)}
+.board polygon.picking{opacity:.5}
 .works{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px var(--gap)}
 .work .media{aspect-ratio:16/9}
 .work span{display:block;margin-top:6px;transition:transform .45s var(--ease)}
@@ -172,7 +172,6 @@ a.link:hover,button:hover>.link,button:focus-visible>.link,.link:focus-visible{b
   .hunt{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:15px;height:calc((100svh - 71px - 170px) * 1.1)}
   .hunt-words{gap:6px}
   .hunt-words ul{flex-direction:row;flex-wrap:wrap;gap:2px 12px}
-  .board line{stroke-width:19px}
   .section+.section{margin-top:80px}
   .email,.spacer{display:none}
   .nav a{min-height:15px}
