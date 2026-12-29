@@ -219,17 +219,22 @@ function renderHeader(project) {
 const entries = list => `<div class="stack">${(list || []).map(e => `<div><p>${esc(e.title)}</p><p class="pre muted">${esc(e.detail)}</p></div>`).join('')}</div>`;
 const row = (label, body) => `<div class="row reveal"><h3>${label}</h3><div>${body}</div></div>`;
 
+// Empty slots hold the place only until the first piece arrives.
+function pieces(all) {
+  const filled = all.filter(m => [m.url, ...list(m.imagens)].some(text));
+  return filled.length ? filled : all;
+}
 // One Playground piece: image, GIF, video file or YouTube/Vimeo link. Every field is optional.
 // "imagens" lists the files that come after "url": each click shows the next one, with no animation.
 function piece(m, i) {
   const player = embed(text(m.url)), alt = text(m.descricao);
   const files = [m.url, ...list(m.imagens)].map(text).filter(u => u && !embed(u));
   const url = player ? text(m.url) : files[0] || '';
-  // Files keep their own proportion at the column width. "altura" only sizes empty slots.
+  // Every piece has the column width. Files always set their own height, whole and uncropped;
+  // "proporcao" only shapes YouTube/Vimeo players and "altura" only sizes empty slots.
   const [w, h] = String(m.proporcao || '').split(':').map(Number);
-  const fixed = w && h ? `${w}/${h}` : '';
-  const fit = url && !player && !fixed;
-  const ratio = fixed || (player ? '16/9' : Number(m.altura) ? `362/${Number(m.altura)}` : '1');
+  const fit = url && !player;
+  const ratio = player ? (w && h ? `${w}/${h}` : '16/9') : Number(m.altura) ? `362/${Number(m.altura)}` : '1';
   const style = `style="${fit ? '' : `aspect-ratio:${ratio};`}--d:${(i % 4) * 70}ms"`;
   const cls = `media reveal${fit ? ' natural' : ''}`;
   if (player) return `<div class="${cls}" ${style}>${frame(player, alt || 'Video', m.som === true)}</div>`;
@@ -247,7 +252,7 @@ function home() {
       <div class="media" style="background:${esc(p.color || '')}">${embed(p.cover) ? frame(embed(p.cover), p.title, false, i < 2) : media(p.cover, p.title, i < 2)}</div><span>${esc(p.title)}</span></a>`).join('')}
   </div></section>
   <section class="section" id="playground" aria-label="Playground"><h2 class="blank" aria-hidden="true">&nbsp;</h2>${playgroundFailed ? '<p class="muted">Playground could not be loaded (check playground.json).</p>' : ''}<div class="playground">
-    ${data.playground.map(piece).join('')}
+    ${pieces(data.playground).map(piece).join('')}
   </div></section>
   <section class="section" id="about"><div class="rows">
     <div class="row reveal"><h2>3x4</h2><div class="media portrait">${media(a.portrait, 'Portrait of ' + data.site.name)}</div></div>
@@ -460,7 +465,7 @@ function route() {
   } else update();
 }
 
-// Shows the next file of a Playground piece, in the same frame. It waits until an image can be painted, so nothing blinks.
+// Shows the next file of a Playground piece, which takes the height of that file. It waits until an image can be painted, so nothing blinks.
 async function swapNext(box) {
   const now = box.querySelector('.on'), next = now?.nextElementSibling || box.firstElementChild;
   if (!next || next === now) return;

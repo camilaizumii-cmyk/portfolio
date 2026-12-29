@@ -63,9 +63,15 @@ const getFiles = async sha => Object.fromEntries(await Promise.all(Object.entrie
 function read(k, source) {
   const v = JSON.parse(source), items = a => list(a).filter(Boolean).map(m => typeof m === 'string' ? { url: m } : m);
   if (k === 'projetos') { v.projetos = list(v.projetos).filter(p => p && typeof p === 'object'); v.projetos.forEach(p => { p.midia = items(p.midia); }); }
-  if (k === 'playground') v.playground = items(v.playground);
+  if (k === 'playground') { v.playground = items(v.playground); dropEmpty(v.playground); }
   if (k === 'site') { v.site ||= {}; v.about ||= {}; }
   return v;
+}
+// Os espaços cinza do Playground só marcam lugar: saem quando existe a primeira peça de verdade.
+// "keep" é a peça que está sendo preenchida agora.
+function dropEmpty(all, keep) {
+  if (!all.some(b => images(b).length)) return;
+  for (let i = all.length - 1; i >= 0; i--) if (!images(all[i]).length && all[i] !== keep) all.splice(i, 1);
 }
 const same = (k, a, b) => json(read(k, a)) === json(read(k, b));  // compara o conteúdo, não a formatação
 
@@ -347,7 +353,7 @@ function setImages(b, all) {
 // O formato com que a mídia aparece no site. Vazio = a proporção do próprio arquivo
 function shape(b, play) {
   const [w, h] = String(b.proporcao || '').split(':').map(Number), fixed = w && h ? `${w}/${h}` : '';
-  if (b.url && !player(b.url) && (play ? !fixed : b.proporcao === 'auto')) return '';
+  if (b.url && !player(b.url) && (play || b.proporcao === 'auto')) return '';  // no Playground a altura é sempre a da imagem
   return fixed || (play && !b.url ? `362/${Number(b.altura) || 362}` : '16/9');
 }
 function block(b, i, fill, play) {
@@ -408,9 +414,9 @@ function projectPage({ p, i }) {
 }
 
 function playgroundPage() {
-  const all = blocks(), free = all.filter(b => !b.url).length;
+  const all = blocks(), empty = all.length > 0 && all.every(b => !images(b).length);
   return `<div class="page"><div class="page-head"><h1>Playground</h1>${btn('preview', 'Ver como fica')}</div>
-    <p class="hint">Clique em uma peça para trocar, tirar ou juntar várias imagens nela. Arraste para mudar a ordem.${free ? ` O que você adicionar ocupa primeiro ${free === 1 ? 'o espaço vazio' : `os ${free} espaços vazios`}.` : ''}</p>
+    <p class="hint">Coloque quantas imagens quiser. Todas ficam com a mesma largura, e a altura acompanha cada imagem. ${empty ? 'Os espaços cinza só marcam lugar e saem quando você adiciona a primeira.' : 'Clique em uma peça para trocar, tirar ou juntar várias imagens nela. Arraste para mudar a ordem.'}</p>
     ${drop}
     <div class="blocks quad" data-list="blocos">${all.map((b, k) => block(b, k, '#d9d9d9', true)).join('')}</div></div>`;
 }
@@ -420,12 +426,12 @@ function trayHTML(v) {
   if (!b) return '';
   const play = v.name === 'playground', n = blocks(v).length, embed = player(b.url), clip = b.url && (embed || isVideo(b.url)), all = play ? images(b) : [];
   const path = `${play ? 'playground' : 'midia'}.${selected}`;
-  const shapes = [...(embed ? [] : [[play ? '' : 'auto', 'Original']]), ...SHAPES];
-  const now = b.proporcao || (play && !embed ? '' : '16:9');
+  const shapes = [...(embed ? [] : [['auto', 'Original']]), ...SHAPES];
+  const now = b.proporcao || '16:9';
   if (!shapes.some(([x]) => x === now)) shapes.push([now, now]);
   return `<section class="tray" aria-label="Mídia escolhida"><header><p>${!b.url ? 'Espaço vazio' : clip ? 'Vídeo' : 'Imagem'} ${selected + 1} de ${n}</p>${btn('deselect', 'Pronto', '', 'plain')}</header>
     ${play ? '' : group('Largura', options('largura', b.largura || 'inteira', WIDTHS))}
-    ${b.url ? group('Formato', options('proporcao', now, shapes)) : ''}
+    ${b.url && (!play || embed) ? group('Formato', options('proporcao', now, shapes)) : ''}
     ${clip ? group('Vídeo', options('som', String(b.som === true), [['false', 'Mudo, em repetição'], ['true', 'Com som']])) : ''}
     ${!b.url || isLink(b.url) ? field(`${path}.url`, b.url && !embed ? 'Link da imagem' : 'Link do Vimeo ou YouTube', b.url, { placeholder: 'https://', type: 'url', 'data-link': '' }) : ''}
     ${b.url && !embed ? field(`${path}.descricao`, 'Descrição da imagem', b.descricao, { placeholder: 'Para quem não enxerga e para o Google' }) : ''}
@@ -578,6 +584,11 @@ let shown = '';
 function render() {
   const v = view(), key = v.name + (v.i ?? v.folder ?? ''), y = scrollY, same = key === shown;
   if (!same) selected = -1;
+  if (v.name === 'playground') {
+    const all = blocks(v), now = all[selected];
+    dropEmpty(all, now);
+    selected = all.indexOf(now);
+  }
   app.innerHTML = { login: loginPage, projetos: projectsPage, projeto: () => projectPage(v), playground: playgroundPage, about: aboutPage, midias: () => mediaPage(v) }[v.name]();
   renderHeader(); renderTray(); if (v.name === 'midias') syncPicks(); grow();
   scrollTo({ top: same ? y : 0, behavior: 'instant' });
@@ -668,14 +679,11 @@ function put(path, value) {
 const move = (a, from, to) => a.splice(to, 0, ...a.splice(from, 1));
 const folder = p => slugify(p.slug) || slugify(p.titulo) || 'projeto';
 
-// Põe os arquivos na lista e devolve a posição do primeiro. No Playground, os espaços vazios são ocupados antes.
+// Põe os arquivos no fim da lista e devolve a posição do primeiro
 function insert(where, files, play) {
-  const spots = files.map(path => {
-    const free = play ? where.findIndex(b => !b.url) : -1;
-    if (free >= 0) { where[free].url = path; return free; }
-    return where.push(play ? { url: path } : { url: path, largura: 'inteira', proporcao: isVideo(path) ? '16:9' : 'auto' }) - 1;
-  });
-  return Math.min(...spots);
+  where.push(...files.map(path => play ? { url: path } : { url: path, largura: 'inteira', proporcao: isVideo(path) ? '16:9' : 'auto' }));
+  if (play) dropEmpty(where);
+  return where.length - files.length;
 }
 const here = v => v.name === 'projeto' ? folder(v.p) : 'playground';
 async function addMedia(files) {
@@ -693,6 +701,7 @@ function tidy() {
   const filled = a => a.filter(x => Object.values(x).some(v => String(v).trim()));
   const clean = (o, k) => { if (list(o[k]).length) o[k] = filled(o[k]); };
   data.projetos.projetos.forEach(p => clean(p, 'premios'));
+  dropEmpty(data.playground.playground);
   for (const k of ['recognition', 'experience', 'education', 'links']) clean(data.site.about, k);
   render();
 }
@@ -733,9 +742,9 @@ const actions = {
   'add-files': () => pick(addMedia, { multiple: true }),
   'add-link': () => {
     const v = view(), all = blocks(v);
-    const free = v.name === 'playground' ? all.findIndex(b => !b.url) : -1;
-    const spot = free >= 0 ? free : all.push(v.name === 'playground' ? { url: '' } : { url: '', largura: 'inteira', proporcao: '16:9' }) - 1;
-    render(); select(spot, true); tray.querySelector('[data-link]').focus();
+    const spot = all.push(v.name === 'playground' ? { url: '' } : { url: '', largura: 'inteira', proporcao: '16:9' }) - 1;
+    selected = spot;  // antes de redesenhar: a peça em branco escolhida fica na tela
+    render(); select(selected, true); tray.querySelector('[data-link]').focus();
   },
   swap: () => {
     const v = view(), b = blocks(v)[selected];
