@@ -116,12 +116,12 @@ a.link:hover,button:hover>.link,button:focus-visible>.link,.link:focus-visible{b
 .playground{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gap);align-items:start}
 .playground .media{width:100%;display:block;border:0}
 /* Mini cases: the slide showing sets the height, and the change is instant */
-.playground button[data-swap]{cursor:pointer;touch-action:manipulation;text-align:left}
+.playground button[data-swap]{touch-action:manipulation;text-align:left;cursor:url(../assets/cursor/next.png) 16 16,pointer;cursor:image-set(url(../assets/cursor/next.png) 1x,url(../assets/cursor/next@2x.png) 2x) 16 16,pointer}
 .playground [data-swap]:has(.loaded){background:none}
 .playground .natural[data-swap]>:not(.on){position:absolute;visibility:hidden}
 .playground [data-swap]>:not(:first-child){transition:none}
-/* The last slide: a short text, 150px of air and the year */
-.note{display:flex;flex-direction:column;gap:150px;width:100%;padding:var(--pad);border:1px solid var(--box);background:#fff;overflow-wrap:anywhere}
+/* The last slide: a short text, 200px of air and the year */
+.note{display:flex;flex-direction:column;gap:200px;width:100%;padding:var(--pad);border:1px solid var(--box);background:#fff;overflow-wrap:anywhere}
 
 /* Two columns: About and case pages */
 .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--gap)}
