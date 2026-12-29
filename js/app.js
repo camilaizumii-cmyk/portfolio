@@ -226,8 +226,11 @@ function pieces(all) {
 }
 // One Playground piece: image, GIF, video file or YouTube/Vimeo link. Every field is optional.
 // "imagens" lists the files that come after "url": each click shows the next one, with no animation.
+// "titulo" and "detalhe" are the caption of the mini case, under the image.
 function piece(m, i) {
-  const player = embed(text(m.url)), alt = text(m.descricao);
+  const player = embed(text(m.url)), title = text(m.titulo), detail = text(m.detalhe), alt = text(m.descricao) || title;
+  const caption = title || detail ? `<figcaption>${title ? `<p>${esc(title)}</p>` : ''}${detail ? `<p class="pre muted">${esc(detail)}</p>` : ''}</figcaption>` : '';
+  const wrap = inner => `<figure class="reveal" style="--d:${(i % 4) * 70}ms">${inner}${caption}</figure>`;
   const files = [m.url, ...list(m.imagens)].map(text).filter(u => u && !embed(u));
   const url = player ? text(m.url) : files[0] || '';
   // Every piece has the column width. Files always set their own height, whole and uncropped;
@@ -235,12 +238,12 @@ function piece(m, i) {
   const [w, h] = String(m.proporcao || '').split(':').map(Number);
   const fit = url && !player;
   const ratio = player ? (w && h ? `${w}/${h}` : '16/9') : Number(m.altura) ? `362/${Number(m.altura)}` : '1';
-  const style = `style="${fit ? '' : `aspect-ratio:${ratio};`}--d:${(i % 4) * 70}ms"`;
-  const cls = `media reveal${fit ? ' natural' : ''}`;
-  if (player) return `<div class="${cls}" ${style}>${frame(player, alt || 'Video', m.som === true)}</div>`;
-  if (!url) return `<div class="${cls}" ${style}></div>`;
-  if (files.length > 1) return `<button type="button" class="${cls}" ${style} data-swap="${esc(alt || 'Experiment ' + (i + 1))}" aria-label="${esc(alt || 'Experiment ' + (i + 1))}, 1 of ${files.length}">${files.map(f => media(f, alt)).join('').replace(/^<\w+/, '$& class="on"')}</button>`;
-  return `<button type="button" class="${cls}" ${style} data-zoom="${src(url)}" data-alt="${esc(alt)}"${m.som === true ? ' data-sound' : ''} aria-label="Open ${esc(alt || 'experiment ' + (i + 1))}">${media(url, alt)}</button>`;
+  const style = fit ? '' : `style="aspect-ratio:${ratio}"`;
+  const cls = `media${fit ? ' natural' : ''}`;
+  if (player) return wrap(`<div class="${cls}" ${style}>${frame(player, alt || 'Video', m.som === true)}</div>`);
+  if (!url) return wrap(`<div class="${cls}" ${style}></div>`);
+  if (files.length > 1) return wrap(`<button type="button" class="${cls}" ${style} data-swap="${esc(alt || 'Experiment ' + (i + 1))}" aria-label="${esc(alt || 'Experiment ' + (i + 1))}, 1 of ${files.length}">${files.map(f => media(f, alt)).join('').replace(/^<\w+/, '$& class="on"')}</button>`);
+  return wrap(`<button type="button" class="${cls}" ${style} data-zoom="${src(url)}" data-alt="${esc(alt)}"${m.som === true ? ' data-sound' : ''} aria-label="Open ${esc(alt || 'experiment ' + (i + 1))}">${media(url, alt)}</button>`);
 }
 
 function home() {

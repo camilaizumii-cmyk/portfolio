@@ -34,6 +34,8 @@ let paths = new Map();      // arquivos que já existem no repositório: caminho
 const uploads = new Map();  // mídias novas: caminho -> { blob, url, keep, sha }. keep = enviada pela tela Mídias, vai mesmo sem uso
 const removed = new Set();  // mídias do repositório que saem na próxima publicação
 const chosen = new Set();   // mídias marcadas na tela Mídias
+const marked = new Set();   // peças marcadas no Playground, para mexer em várias de uma vez
+let anchor = -1;            // última peça clicada: o Shift marca daqui até a próxima
 let more = false, selected = -1, undo = null, state = '', busy = false, toastTimer = 0, watch = 0;
 
 /* ---------- GitHub ---------- */
@@ -83,6 +85,7 @@ async function load() {
     try { next[k] = read(k, files[k]); }
     catch { throw new ApiError(0, `O arquivo ${FILES[k]} está com um erro de digitação no GitHub. Ele precisa ser corrigido lá antes de abrir o painel.`); }
   }
+  marked.clear();
   data = next; base = files; head = sha; state = ''; undo = null;
   removed.clear(); chosen.clear();
   for (const path of uploads.keys()) if (!paths.has(path)) uploads.delete(path);
@@ -357,10 +360,10 @@ function shape(b, play) {
   return fixed || (play && !b.url ? `362/${Number(b.altura) || 362}` : '16/9');
 }
 function block(b, i, fill, play) {
-  const on = i === selected ? 'on' : '', size = !play && b.largura !== 'inteira' && b.largura || '', ratio = shape(b, play);
+  const on = i === selected || marked.has(b) ? 'on' : '', size = !play && b.largura !== 'inteira' && b.largura || '', ratio = shape(b, play);
   const what = !b.url ? 'Espaço sem mídia' : player(b.url) || isVideo(b.url) ? 'Vídeo' : 'Imagem', n = play ? images(b).length : 0;
   return `<div class="media ${esc(size)} ${ratio ? '' : 'natural'} ${on}" draggable="true" data-drag="${i}" data-block="${i}" role="button" tabindex="0" aria-pressed="${!!on}" aria-label="${what} ${i + 1}"
-    style="${ratio ? `aspect-ratio:${ratio};` : ''}background:${esc(color(fill))}">${b.url ? thumb(b.url, b.descricao) : '<span class="badge">Espaço vazio</span>'}${n > 1 ? `<span class="badge">${n} imagens</span>` : ''}</div>`;
+    style="${ratio ? `aspect-ratio:${ratio};` : ''}background:${esc(color(fill))}">${b.url ? thumb(b.url, b.descricao) : '<span class="badge">Espaço vazio</span>'}${play && (n > 1 || b.titulo) ? `<span class="badge">${[esc(b.titulo), n > 1 ? `${n} imagens` : ''].filter(Boolean).join(' · ')}</span>` : ''}${play ? `<input type="checkbox" class="tick" data-mark="${i}" aria-label="Selecionar peça ${i + 1}" ${marked.has(b) ? 'checked' : ''}>` : ''}</div>`;
 }
 const drop = `<div class="drop">
   <p>Arraste arquivos para cá ou escolha o que adicionar</p>
@@ -416,12 +419,21 @@ function projectPage({ p, i }) {
 function playgroundPage() {
   const all = blocks(), empty = all.length > 0 && all.every(b => !images(b).length);
   return `<div class="page"><div class="page-head"><h1>Playground</h1>${btn('preview', 'Ver como fica')}</div>
-    <p class="hint">Coloque quantas imagens quiser. Todas ficam com a mesma largura, e a altura acompanha cada imagem. ${empty ? 'Os espaços cinza só marcam lugar e saem quando você adiciona a primeira.' : 'Clique em uma peça para trocar, tirar ou juntar várias imagens nela. Arraste para mudar a ordem.'}</p>
+    <p class="hint">Coloque quantas imagens quiser. Todas ficam com a mesma largura, e a altura acompanha cada imagem. ${empty ? 'Os espaços cinza só marcam lugar e saem quando você adiciona a primeira.' : 'Clique em uma peça para editar e arraste para mudar a ordem. Para mexer em várias, use a caixinha de cada uma ou clique segurando Shift.'}</p>
     ${drop}
-    <div class="blocks quad" data-list="blocos">${all.map((b, k) => block(b, k, '#d9d9d9', true)).join('')}</div></div>`;
+    <div class="blocks quad ${marked.size ? 'marking' : ''}" data-list="blocos">${all.map((b, k) => block(b, k, '#d9d9d9', true)).join('')}</div></div>`;
 }
 
+// O que dá para fazer com várias peças do Playground de uma vez
+function markedTray() {
+  const picked = blocks().filter(b => marked.has(b)), n = picked.length;
+  const links = picked.some(b => player(b.url)), join = picked.filter(b => images(b).length).length > 1 && !links;
+  return `<section class="tray" aria-label="Peças selecionadas"><header><p>${n} ${n === 1 ? 'peça selecionada' : 'peças selecionadas'}</p>${btn('unmark', 'Limpar seleção', '', 'plain')}</header>
+    ${join ? '' : `<p class="hint" style="flex:1 0 100%">${links ? 'Links do Vimeo e do YouTube não entram em um mini case com outras imagens.' : 'Selecione mais uma peça com imagem para juntar em um mini case.'}</p>`}
+    <div class="row"><button type="button" class="solid" data-act="join" ${join ? '' : 'disabled'}>Juntar em um mini case</button>${btn('marked-to', 'Levar para o começo', 'data-to="start"')}${btn('marked-to', 'Levar para o fim', 'data-to="end"')}${n < blocks().length ? btn('mark-all', 'Selecionar todas') : ''}${btn('delete-marked', 'Tirar', '', 'danger')}</div></section>`;
+}
 function trayHTML(v) {
+  if (v.name === 'playground' && marked.size) return markedTray();
   const b = blocks(v)[selected];
   if (!b) return '';
   const play = v.name === 'playground', n = blocks(v).length, embed = player(b.url), clip = b.url && (embed || isVideo(b.url)), all = play ? images(b) : [];
@@ -434,8 +446,9 @@ function trayHTML(v) {
     ${b.url && (!play || embed) ? group('Formato', options('proporcao', now, shapes)) : ''}
     ${clip ? group('Vídeo', options('som', String(b.som === true), [['false', 'Mudo, em repetição'], ['true', 'Com som']])) : ''}
     ${!b.url || isLink(b.url) ? field(`${path}.url`, b.url && !embed ? 'Link da imagem' : 'Link do Vimeo ou YouTube', b.url, { placeholder: 'https://', type: 'url', 'data-link': '' }) : ''}
+    ${play && b.url ? field(`${path}.titulo`, 'Nome', b.titulo, { placeholder: 'Aparece embaixo da imagem (opcional)' }) + field(`${path}.detalhe`, 'Texto curto', b.detalhe, { placeholder: 'Poster, 3D, 2026 (opcional)' }) : ''}
     ${b.url && !embed ? field(`${path}.descricao`, 'Descrição da imagem', b.descricao, { placeholder: 'Para quem não enxerga e para o Google' }) : ''}
-    ${play && b.url && !embed ? `<div class="group"><span>Imagens que aparecem a cada clique</span><ul class="strip">${all.length > 1 ? all.map((x, k) => `<li><div class="media">${thumb(x)}</div>${btn('image-up', '←', `data-i="${k}" aria-label="Imagem ${k + 1}: mostrar antes" title="Mostrar antes" ${k ? '' : 'disabled'}`, 'plain')}${btn('image-out', '×', `data-i="${k}" aria-label="Imagem ${k + 1}: tirar" title="Tirar"`, 'plain')}</li>`).join('') : ''}<li style="border:0">${btn('add-images', all.length > 1 ? 'Adicionar mais' : 'Adicionar imagens nesta peça')}</li></ul></div>` : ''}
+    ${play && b.url && !embed ? `<div class="group"><span>${all.length > 1 ? 'Imagens do mini case: a primeira é a capa, e cada clique mostra a próxima' : 'Mini case: cada clique mostra a próxima imagem'}</span><ul class="strip">${all.length > 1 ? all.map((x, k) => `<li><div class="media">${thumb(x)}</div>${btn('image-up', '←', `data-i="${k}" aria-label="Imagem ${k + 1}: mostrar antes" title="Mostrar antes" ${k ? '' : 'disabled'}`, 'plain')}${btn('image-out', '×', `data-i="${k}" aria-label="Imagem ${k + 1}: tirar" title="Tirar"`, 'plain')}</li>`).join('') : ''}<li style="border:0">${btn('add-images', all.length > 1 ? 'Adicionar mais' : 'Adicionar imagens nesta peça')}${all.length > 1 ? btn('split', 'Separar em peças') : ''}</li></ul></div>` : ''}
     <div class="row">
       ${btn('move-block', '← Antes', `data-by="-1" ${selected ? '' : 'disabled'}`)}${btn('move-block', 'Depois →', `data-by="1" ${selected < n - 1 ? '' : 'disabled'}`)}
       ${all.length > 1 ? '' : btn('swap', b.url ? 'Trocar por arquivo' : 'Escolher arquivo')}${!play && b.url && b.url !== v.p.capa ? btn('as-cover', 'Usar como capa') : ''}
@@ -583,7 +596,7 @@ function renderTray() {
 let shown = '';
 function render() {
   const v = view(), key = v.name + (v.i ?? v.folder ?? ''), y = scrollY, same = key === shown;
-  if (!same) selected = -1;
+  if (!same) { selected = -1; marked.clear(); }
   if (v.name === 'playground') {
     const all = blocks(v), now = all[selected];
     dropEmpty(all, now);
@@ -595,8 +608,38 @@ function render() {
   shown = key;
   document.title = `${v.name === 'projeto' ? v.p.titulo || 'Sem título' : 'Painel'} — Camila Izumi`;
 }
+// Marca ou desmarca peças do Playground sem redesenhar a página, para as fotos não piscarem
+function mark(i, { on, range } = {}) {
+  const all = blocks();
+  selected = -1;
+  on ??= !marked.has(all[i]);
+  const from = range && anchor >= 0 ? anchor : i;
+  all.slice(Math.min(from, i), Math.max(from, i) + 1).forEach(b => on ? marked.add(b) : marked.delete(b));
+  anchor = i;
+  syncMarks();
+}
+function syncMarks() {
+  const all = blocks();
+  app.querySelector('.quad')?.classList.toggle('marking', marked.size > 0);
+  app.querySelectorAll('[data-block]').forEach(el => {
+    const on = marked.has(all[+el.dataset.block]) || +el.dataset.block === selected, tick = el.querySelector('.tick');
+    el.classList.toggle('on', on); el.setAttribute('aria-pressed', on);
+    if (tick) tick.checked = marked.has(all[+el.dataset.block]);
+  });
+  renderTray();
+}
+// Depois de adicionar: uma peça abre para editar; várias ficam marcadas, prontas para juntar
+function showAdded(start, n) {
+  if (n < 2 || view().name !== 'playground') return select(start, true);
+  selected = -1; marked.clear();
+  blocks().slice(start, start + n).forEach(b => marked.add(b));
+  anchor = start; syncMarks();
+  app.querySelector('.blocks>.on')?.scrollIntoView({ block: 'center', behavior: 'instant' });
+}
 function select(i, focus) {
   selected = i;
+  if (i >= 0) anchor = i;
+  if (marked.size) { marked.clear(); syncMarks(); }
   app.querySelectorAll('[data-block]').forEach(el => {
     const on = +el.dataset.block === i;
     el.classList.toggle('on', on);
@@ -677,6 +720,11 @@ function put(path, value) {
   target[last] = value;
 }
 const move = (a, from, to) => a.splice(to, 0, ...a.splice(from, 1));
+// Leva as peças marcadas juntas para antes da posição "to", na ordem em que estão
+function moveMarked(to) {
+  const all = blocks(), stay = b => !marked.has(b);
+  all.splice(0, all.length, ...all.slice(0, to).filter(stay), ...all.filter(b => marked.has(b)), ...all.slice(to).filter(stay));
+}
 const folder = p => slugify(p.slug) || slugify(p.titulo) || 'projeto';
 
 // Põe os arquivos no fim da lista e devolve a posição do primeiro
@@ -690,7 +738,7 @@ async function addMedia(files) {
   const v = view(), done = await addFiles(inOrder(files), here(v));
   if (!done.length) return;
   const start = insert(blocks(v), done, v.name === 'playground');
-  render(); select(start, true);
+  render(); showAdded(start, done.length);
 }
 async function setCover(files, name) {
   const { p } = view(), [path] = await addFiles(files.slice(0, 1), folder(p));
@@ -707,7 +755,7 @@ function tidy() {
 }
 
 // Desfazer só vale logo depois: qualquer outra mudança encerra a oferta, para não levar junto o que veio depois.
-const NEUTRAL = ['undo', 'kind', 'unpick', 'pick-all', 'use', 'preview', 'size', 'close', 'deselect', 'publish', 'discard', 'logout'];
+const NEUTRAL = ['undo', 'unmark', 'mark-all', 'kind', 'unpick', 'pick-all', 'use', 'preview', 'size', 'close', 'deselect', 'publish', 'discard', 'logout'];
 const forget = () => { undo = null; hideToast(); };
 const actions = {
   new: () => {
@@ -763,6 +811,21 @@ const actions = {
   'image-out': el => { const at = selected; removing('Imagem tirada da peça', () => { const b = blocks()[at], all = images(b); all.splice(+el.dataset.i, 1); setImages(b, all); }); },
   'move-block': el => { const to = selected + +el.dataset.by; move(blocks(), selected, to); selected = to; render(); tray.querySelector(`[data-by="${el.dataset.by}"]`)?.focus({ preventScroll: true }); },
   'delete-block': () => { const at = selected; removing(view().name === 'playground' ? 'Peça tirada' : 'Mídia tirada', () => { blocks().splice(at, 1); selected = -1; }); },
+  split: () => { const at = selected; removing('Imagens separadas', () => { const b = blocks()[at], [first, ...rest] = images(b); setImages(b, [first]); blocks().splice(at + 1, 0, ...rest.map(url => ({ url }))); }); },
+  join: () => {
+    const all = blocks(), picked = all.filter(b => marked.has(b) && images(b).length), [first, ...rest] = picked;
+    removing(`${picked.length} peças juntas em um mini case`, () => {
+      setImages(first, picked.flatMap(images));
+      for (const k of ['titulo', 'detalhe', 'descricao']) if (!first[k]) { const other = rest.find(b => b[k]); if (other) first[k] = other[k]; }
+      rest.forEach(b => all.splice(all.indexOf(b), 1));
+      marked.clear();
+    });
+    select(blocks().indexOf(first), true);
+  },
+  'marked-to': el => { remember(); moveMarked(el.dataset.to === 'start' ? 0 : blocks().length); render(); say('Ordem mudada'); },
+  'delete-marked': () => { const n = marked.size; removing(n === 1 ? 'Peça tirada' : `${n} peças tiradas`, () => { const all = blocks(); all.splice(0, all.length, ...all.filter(b => !marked.has(b))); marked.clear(); }); },
+  'mark-all': () => { selected = -1; blocks().forEach(b => marked.add(b)); syncMarks(); },
+  unmark: () => { marked.clear(); syncMarks(); },
   deselect: () => select(-1),
   'add-entry': el => {
     const { name } = el.dataset;
@@ -777,7 +840,7 @@ const actions = {
   size: el => { dialog.classList.toggle('phone', el.dataset.value === 'phone'); dialog.querySelectorAll('[data-act=size]').forEach(b => b.setAttribute('aria-pressed', b === el)); },
   undo: () => {
     if (!undo) return;
-    data = JSON.parse(undo.data); selected = -1; hideToast();
+    data = JSON.parse(undo.data); selected = -1; marked.clear(); hideToast();
     target = undo.target === 'playground' ? data.playground : data.projetos.projetos[undo.target] || null;
     removed.clear(); undo.removed.forEach(path => removed.add(path));
     uploads.forEach((u, path) => { u.keep = undo.kept.includes(path); });
@@ -800,7 +863,7 @@ const actions = {
     const start = insert(play ? data.playground.playground : data.projetos.projetos[i].midia, files, play);
     target = null; chosen.clear();
     location.hash = play ? '#/playground' : `#/projeto/${i}`;
-    setTimeout(() => select(start, true), 50);
+    setTimeout(() => showAdded(start, files.length), 50);
   },
   'delete-media': () => {
     const uses = new Map();
@@ -826,7 +889,13 @@ document.addEventListener('click', e => {
     if (!NEUTRAL.includes(act.dataset.act)) forget();
     return void actions[act.dataset.act](act);
   }
+  if (e.target.matches('[data-mark]')) return;  // a caixinha é tratada no change
   const el = e.target.closest('[data-block]');
+  if (el && view().name === 'playground') {
+    const i = +el.dataset.block, several = e.metaKey || e.ctrlKey;
+    if (several && selected >= 0 && selected !== i) marked.add(blocks()[selected]);
+    if (several || (e.shiftKey && anchor >= 0) || marked.size) return mark(i, e.shiftKey ? { on: true, range: true } : {});
+  }
   if (el && +el.dataset.block !== selected) select(+el.dataset.block);
 });
 dialog.addEventListener('close', () => { dialog.innerHTML = ''; });
@@ -878,6 +947,7 @@ document.addEventListener('change', e => {
     if (t.dataset.pick) last = t.dataset.pick;
     return syncPicks();
   }
+  if (t.dataset.mark) return mark(+t.dataset.mark, { on: t.checked, range: shift });
   if ('visible' in t.dataset) { forget(); view().p.visivel = t.checked; render(); $('[data-visible]').focus({ preventScroll: true }); }
   else if (t.dataset.color) render();
   else if (t.dataset.path === 'slug') { put('slug', slugify(t.value) || slugify(view().p.titulo)); render(); }
@@ -896,6 +966,11 @@ document.addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); if (data && dirty() && !busy && !dialog.open) { document.activeElement?.blur(); actions.publish(); } }
   if (e.key === 'Enter' && e.target.dataset?.path === 'titulo') e.preventDefault();
   if (dialog.open) return;
+  if (view().name === 'playground' && !busy && !e.target.matches?.('input:not([type=checkbox]),textarea')) {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'a') { e.preventDefault(); return actions['mark-all'](); }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && (marked.size || selected >= 0)) { e.preventDefault(); return actions[marked.size ? 'delete-marked' : 'delete-block'](); }
+  }
+  if (e.key === 'Escape' && marked.size) actions.unmark();
   if (e.key === 'Escape' && selected >= 0) select(-1);
   if (e.key === 'Escape' && chosen.size) { chosen.clear(); syncPicks(); }
   if (e.target.matches?.('.media[data-block]') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select(+e.target.dataset.block); tray.querySelector('.options button')?.focus(); }
@@ -911,7 +986,8 @@ document.addEventListener('dragstart', e => {
   dragging = { from: +el.dataset.drag, list: el.parentNode.dataset.list };
   e.dataTransfer.effectAllowed = 'move';
   e.dataTransfer.setData('text/plain', '');
-  setTimeout(() => el.classList.add('dragging'));
+  const group = dragging.list === 'blocos' && marked.has(blocks()[dragging.from]);
+  setTimeout(() => (group ? app.querySelectorAll('.blocks>.on') : [el]).forEach(x => x.classList.add('dragging')));
 });
 document.addEventListener('dragover', e => {
   if (!dragging) {
@@ -934,6 +1010,11 @@ document.addEventListener('drop', e => {
     e.preventDefault();
     let { from, to, list: name } = dragging;
     if (to === undefined) return;
+    if (name === 'blocos' && marked.has(blocks()[from])) {
+      remember(); moveMarked(to); dragging = null;
+      render(); return say('Ordem mudada');
+    }
+    marked.clear();
     if (to > from) to--;
     if (to === from) return;
     remember();

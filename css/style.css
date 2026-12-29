@@ -116,6 +116,7 @@ a.link:hover,button:hover>.link,button:focus-visible>.link,.link:focus-visible{b
 .work:hover span{transform:translateX(4px)}
 .playground{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gap);align-items:start}
 .playground .media{width:100%;display:block;border:0}
+.playground figcaption{margin:6px 0 16px}
 .playground button.media{cursor:zoom-in;text-align:left}
 /* Pieces with several images: the one showing sets the height, and the change is instant */
 .playground button[data-swap]{cursor:pointer;touch-action:manipulation}

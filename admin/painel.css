@@ -150,6 +150,9 @@ details>*+*{margin-top:16px}
 .tray .options{gap:4px}
 .tray .options .btn{padding:6px 10px}
 .tray .field{flex:0 1 420px}
+/* Marca de seleção das peças: aparece ao passar o mouse, e fica à vista enquanto houver alguma marcada */
+.quad .tick{z-index:3}
+@media (hover:hover){.quad:not(.marking) .media:not(:hover):not(.on) .tick:not(:focus-visible){opacity:0}}
 .strip{display:flex;flex-wrap:wrap;align-items:center;gap:var(--gap)}
 .strip li{display:flex;align-items:center;gap:2px;padding-right:4px;border:1px solid var(--rule);border-radius:var(--round);overflow:hidden}
 .strip .media{width:44px;height:44px}
