@@ -2,7 +2,7 @@
 :root{--ink:#000;--muted:#bbb;--line:#e5e5e5;--box:#d9d9d9;--accent:#ff5e00;--mark:rgba(255,94,0,.35);--pad:20px;--gap:8px;--ease:cubic-bezier(.22,1,.36,1)}
 *{box-sizing:border-box;margin:0;padding:0}
 html{background:#fff;scrollbar-gutter:stable;-webkit-text-size-adjust:100%;text-size-adjust:100%}
-body{background:#fff;color:var(--ink);font:500 12px/15px "InterPF",Inter,system-ui,sans-serif;letter-spacing:-.04em;padding:var(--pad) var(--pad) 150px;-webkit-font-smoothing:antialiased}
+body{background:#fff;color:var(--ink);font:500 12px/15px "InterPF",Inter,system-ui,sans-serif;letter-spacing:-.04em;padding:var(--pad);-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}
 button{font:inherit;letter-spacing:inherit;color:inherit;background:none;border:0;cursor:pointer}
 h1,h2,h3{font:inherit}
@@ -72,6 +72,11 @@ a.link:hover,button:hover>.link,button:focus-visible>.link,.link:focus-visible{b
 /* The opening: blank for now. It fills the screen and leaves the start of the projects in view. */
 .opening{height:calc((100svh - 105px - 190px) * 1.155);min-height:277px}
 
+.footer{display:flex;justify-content:flex-end;margin-top:150px}
+.footer[hidden]{display:none}
+.footer a{color:var(--muted)}
+.footer a:hover,.footer a:focus-visible{color:var(--ink)}
+
 /* Arcade */
 .arcade{display:flex;flex-direction:column;gap:20px}
 .arcade h1{font-size:24px;line-height:29px}
@@ -98,8 +103,6 @@ a.link:hover,button:hover>.link,button:focus-visible>.link,.link:focus-visible{b
 .pad button{min-width:32px;height:32px;padding:0 8px;border:1px solid var(--line);transition:background-color .2s}
 .pad button:active{background:var(--mark)}
 .arrows{display:none}
-.secret{animation:unlock .8s var(--ease) both}
-@keyframes unlock{from{opacity:0;transform:translateX(8px)}}
 
 .hunt{display:grid;grid-template-columns:150px minmax(0,1fr);gap:var(--gap);height:calc(100svh - 205px);min-height:420px;-webkit-user-select:none;user-select:none}
 .hunt-words{display:flex;flex-direction:column;align-items:flex-start;gap:15px}
@@ -212,6 +215,7 @@ a.link:hover,button:hover>.link,button:focus-visible>.link,.link:focus-visible{b
   .hunt-words{gap:6px}
   .hunt-words ul{flex-direction:row;flex-wrap:wrap;gap:2px 12px}
   .section+.section{margin-top:80px}
+  .footer{margin-top:80px}
   .email,.spacer{display:none}
   .nav a{min-height:15px}
   .works,.row,.pair,.trio{grid-template-columns:minmax(0,1fr)}

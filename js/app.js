@@ -203,9 +203,8 @@ function renderHeader(project) {
       <a class="next" href="#/work/${esc(next.slug)}" aria-label="Next: ${esc(next.title)}"><span>Next</span>${arrow}</a></nav>` : '');
     return;
   }
-  const nav = `<nav class="nav" aria-label="Sections"><span class="dot" aria-hidden="true"></span><ul>
+  const nav = `<nav class="nav" aria-label="Sections">${current === 'arcade' ? '' : '<span class="dot" aria-hidden="true"></span>'}<ul>
       ${['work','playground','about'].map(s => `<li><a href="#/" data-section="${s}">${s[0].toUpperCase() + s.slice(1)}</a></li>`).join('')}
-      ${unlocked ? '<li class="secret"><a href="#/arcade">Arcade</a></li>' : ''}
     </ul></nav>`;
   header.innerHTML = name + nav;
   if (current === 'arcade') return; // no bio or e-mail over the games
@@ -255,7 +254,6 @@ function home() {
     ${row('Links', `<div class="links">${(a.links || []).map(l => safeUrl(l.url)
         ? `<a class="link" href="${safeUrl(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>` : `<span>${esc(l.label)}</span>`).join('')}
       <a class="link" href="mailto:${esc(data.site.email)}">${esc(data.site.email)}</a></div>`)}
-    ${row('', '<a class="link" href="#/arcade">Wanna have fun?</a>')}
   </div></section>`;
 }
 
@@ -351,27 +349,20 @@ function spy() {
   header.classList.toggle('compact', scrollY > 100);
   const links = [...header.querySelectorAll('.nav a')];
   if (!links.length) return;
-  const mark = index => {
-    links.forEach((a, i) => i === index ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'));
-    header.querySelector('.dot').style.transform = `translateY(${index * 15}px)`;
-  };
-  if (current === 'arcade') return mark(3);
-  const sections = links.filter(a => a.dataset.section);
+  if (current === 'arcade') return; // none of the sections is open
   let index = 0;
-  sections.forEach((a, i) => { if (document.getElementById(a.dataset.section).getBoundingClientRect().top < innerHeight * .45) index = i; });
-  if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) index = sections.length - 1;
-  mark(index);
+  links.forEach((a, i) => { if (document.getElementById(a.dataset.section).getBoundingClientRect().top < innerHeight * .45) index = i; });
+  if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) index = links.length - 1;
+  links.forEach((a, i) => i === index ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'));
+  header.querySelector('.dot').style.transform = `translateY(${index * 15}px)`;
 }
 
-// The secret page: found through "Wanna have fun?" in About, and in the menu from then on (remembered).
-let arcadeView, unlocked = false;
-try { unlocked = localStorage.getItem('arcade') === '1'; } catch {}
+// The secret page, reached only through "Wanna have fun?" in the footer.
+let arcadeView;
 function openArcade() {
-  unlocked = true;
-  try { localStorage.setItem('arcade', '1'); } catch {}
   if (arcadeView) return;
   arcadeView = view();
-  import('./arcade.js?v=20261228e').then(m => m.arcade(arcadeView))
+  import('./arcade.js?v=20261229a').then(m => m.arcade(arcadeView))
     .catch(() => { arcadeView.textContent = 'The arcade could not be loaded. Please reload the page.'; });
 }
 
@@ -439,6 +430,7 @@ function route() {
     if (!project && !arcade && !homeView) { homeView = view(); homeView.innerHTML = home(); }
     if (homeView) homeView.hidden = !!project || arcade;
     if (arcadeView) arcadeView.hidden = !arcade;
+    document.getElementById('footer').hidden = arcade;
     caseViews.forEach(el => el.hidden = true);
     const caseView = project && caseFor(project);
     if (caseView) caseView.hidden = false;
