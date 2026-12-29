@@ -110,10 +110,10 @@ a.link:hover,button:hover>.link,button:focus-visible>.link,.link:focus-visible{b
 .board polygon{fill:var(--mark)}
 .board polygon.picking{opacity:.5}
 .works{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px var(--gap)}
-.work .media{aspect-ratio:16/9}
+.work .media{aspect-ratio:16/9;transition:transform .45s var(--ease)}
 .work span{display:block;margin-top:6px;transition:transform .45s var(--ease)}
 .work:hover .media img,.work:hover .media video{transform:scale(1.03)}
-.work:hover span{transform:translateX(4px)}
+.work:hover .media,.work:hover span{transform:translateX(4px)}
 .playground{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gap);align-items:start}
 .playground .media{width:100%;display:block;border:0}
 .playground button.media{cursor:zoom-in;text-align:left}
