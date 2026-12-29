@@ -65,15 +65,25 @@ const getFiles = async sha => Object.fromEntries(await Promise.all(Object.entrie
 function read(k, source) {
   const v = JSON.parse(source), items = a => list(a).filter(Boolean).map(m => typeof m === 'string' ? { url: m } : m);
   if (k === 'projetos') { v.projetos = list(v.projetos).filter(p => p && typeof p === 'object'); v.projetos.forEach(p => { p.midia = items(p.midia); }); }
-  if (k === 'playground') { v.playground = items(v.playground); dropEmpty(v.playground); }
+  if (k === 'playground') { v.playground = items(v.playground).map(unpack); dropEmpty(v.playground); }
   if (k === 'site') { v.site ||= {}; v.about ||= {}; }
   return v;
 }
+// No arquivo, um mini case guarda a capa em "url" e as outras em "imagens". Aqui dentro as mídias ficam em
+// "midia", como nos projetos, para as duas telas funcionarem igual.
+const filled = b => Object.fromEntries(Object.entries(b).filter(([, v]) => v !== '' && v !== undefined));
+const unpack = ({ url, imagens, ...rest }) => ({ midia: [url, ...list(imagens)].filter(Boolean).map(u => ({ url: u })), ...filled(rest) });
+function pack({ midia, ...rest }) {
+  const [url = '', ...imagens] = midia.map(m => m.url).filter(Boolean);
+  return { url, ...imagens.length ? { imagens } : {}, ...filled(rest) };
+}
+const fileOf = (k, v) => json(k === 'playground' ? { ...v, playground: v.playground.map(pack) } : v);
 // Os espaços cinza do Playground só marcam lugar: saem quando existe a primeira peça de verdade.
-// "keep" é a peça que está sendo preenchida agora.
-function dropEmpty(all, keep) {
+const images = b => b.midia.map(m => m.url).filter(Boolean);
+const hasNote = b => !!(b.texto || b.ano);  // o quadro que aparece depois da última imagem
+function dropEmpty(all) {
   if (!all.some(b => images(b).length)) return;
-  for (let i = all.length - 1; i >= 0; i--) if (!images(all[i]).length && all[i] !== keep) all.splice(i, 1);
+  for (let i = all.length - 1; i >= 0; i--) if (!images(all[i]).length && !hasNote(all[i])) all.splice(i, 1);
 }
 const same = (k, a, b) => json(read(k, a)) === json(read(k, b));  // compara o conteúdo, não a formatação
 
@@ -93,7 +103,7 @@ async function load() {
 }
 
 const media = text => new Set(text.match(/assets\/uploads\/[^"\\]+/g) || []);
-const text = () => Object.fromEntries(Object.keys(FILES).map(k => [k, json(data[k])]));
+const text = () => Object.fromEntries(Object.keys(FILES).map(k => [k, fileOf(k, data[k])]));
 const waiting = () => [...uploads].filter(([path, u]) => u.keep && !paths.has(path)).length;
 const dirty = () => !!data && (removed.size > 0 || waiting() > 0 || Object.entries(text()).some(([k, t]) => !same(k, t, base[k])));
 
@@ -113,7 +123,7 @@ function changes() {
   for (const p of before) if (!now.has(p.slug) && !gone.has(p)) out.push(['Apagado', name(p)]);
   const order = (a, keep) => a.map(p => p.slug).filter(s => keep.has(s)).join();
   if (order(before, now) !== order(after, new Set(old.keys()))) out.push(['Alterado', 'Ordem dos projetos']);
-  if (!same('playground', base.playground, json(data.playground))) out.push(['Alterado', 'Playground']);
+  if (!same('playground', base.playground, fileOf('playground', data.playground))) out.push(['Alterado', 'Playground']);
   if (!same('site', base.site, json(data.site))) out.push(['Alterado', 'About e contato']);
   if (waiting()) out.push(['Enviar', count(waiting())]);
   if (removed.size) out.push(['Apagar', count(removed.size)]);
@@ -311,11 +321,14 @@ const view = () => {
   if (i && data.projetos.projetos[i]) return { name: 'projeto', i: +i, p: data.projetos.projetos[i] };
   const folder = location.hash.match(/^#\/midias\/(.+)$/)?.[1];
   if (folder) return { name: 'midias', folder };
+  const piece = location.hash.match(/^#\/playground\/(\d+)$/)?.[1];
+  if (piece) return data.playground.playground[piece] ? { name: 'peca', i: +piece, b: data.playground.playground[piece] } : { name: 'playground' };
   return { name: { '#/playground': 'playground', '#/about': 'about', '#/midias': 'midias' }[location.hash] || 'projetos' };
 };
 
 // As mídias da página aberta: as do projeto ou as peças do Playground
-const blocks = (v = view()) => v.name === 'projeto' ? v.p.midia : v.name === 'playground' ? data.playground.playground : [];
+const blocks = (v = view()) => v.name === 'projeto' ? v.p.midia : v.name === 'peca' ? v.b.midia : v.name === 'playground' ? data.playground.playground : [];
+const inPlay = (v = view()) => v.name === 'playground' || v.name === 'peca';  // telas em que dá para marcar vários itens
 
 function setState(message) { state = message; renderHeader(); }
 function renderHeader() {
@@ -324,7 +337,7 @@ function renderHeader() {
   const message = busy ? state : changed ? 'Alterações não publicadas' : state || 'Tudo publicado';
   const html = `<nav aria-label="Painel">
       <a class="btn plain" href="#/" ${/^projeto/.test(v.name) ? 'aria-current="true"' : ''}>Projetos</a>
-      <a class="btn plain" href="#/playground" ${v.name === 'playground' ? 'aria-current="true"' : ''}>Playground</a>
+      <a class="btn plain" href="#/playground" ${inPlay(v) ? 'aria-current="true"' : ''}>Playground</a>
       <a class="btn plain" href="#/about" ${v.name === 'about' ? 'aria-current="true"' : ''}>About</a>
       <a class="btn plain" href="#/midias" ${v.name === 'midias' ? 'aria-current="true"' : ''}>Mídias</a>
     </nav>
@@ -346,28 +359,30 @@ function projectsPage() {
     <div class="row foot"><a class="btn" href="../" target="_blank">Abrir o site</a>${btn('logout', 'Sair do painel', '', 'plain')}</div></div>`;
 }
 
-// Uma peça do Playground pode ter várias imagens, que trocam no clique: a primeira fica em "url" e as outras em "imagens"
-const images = b => [b.url, ...list(b.imagens)].filter(Boolean);
-function setImages(b, all) {
-  b.url = all[0] || '';
-  if (all.length > 1) b.imagens = all.slice(1); else delete b.imagens;
-}
-
 // O formato com que a mídia aparece no site. Vazio = a proporção do próprio arquivo
-function shape(b, play) {
+function shape(b, url) {
   const [w, h] = String(b.proporcao || '').split(':').map(Number), fixed = w && h ? `${w}/${h}` : '';
-  if (b.url && !player(b.url) && (play || b.proporcao === 'auto')) return '';  // no Playground a altura é sempre a da imagem
-  return fixed || (play && !b.url ? `362/${Number(b.altura) || 362}` : '16/9');
+  return url && !player(url) && b.proporcao === 'auto' ? '' : fixed || '16/9';
 }
+const tick = (i, on, label) => `<input type="checkbox" class="tick" data-mark="${i}" aria-label="Selecionar ${label} ${i + 1}" ${on ? 'checked' : ''}>`;
+const badge = t => t ? `<span class="badge">${esc(t)}</span>` : '';
+// Uma mídia da lista, no projeto ou no mini case
 function block(b, i, fill, play) {
-  const on = i === selected || marked.has(b) ? 'on' : '', size = !play && b.largura !== 'inteira' && b.largura || '', ratio = shape(b, play);
-  const what = !b.url ? 'Espaço sem mídia' : player(b.url) || isVideo(b.url) ? 'Vídeo' : 'Imagem', n = play ? images(b).length : 0;
+  const on = i === selected || marked.has(b) ? 'on' : '', size = !play && b.largura !== 'inteira' && b.largura || '', ratio = play ? '' : shape(b, b.url);
+  const what = !b.url ? 'Espaço sem mídia' : player(b.url) || isVideo(b.url) ? 'Vídeo' : 'Imagem';
   return `<div class="media ${esc(size)} ${ratio ? '' : 'natural'} ${on}" draggable="true" data-drag="${i}" data-block="${i}" role="button" tabindex="0" aria-pressed="${!!on}" aria-label="${what} ${i + 1}"
-    style="${ratio ? `aspect-ratio:${ratio};` : ''}background:${esc(color(fill))}">${b.url ? thumb(b.url, b.descricao) : '<span class="badge">Espaço vazio</span>'}${play && (n > 1 || b.titulo) ? `<span class="badge">${[esc(b.titulo), n > 1 ? `${n} imagens` : ''].filter(Boolean).join(' · ')}</span>` : ''}${play ? `<input type="checkbox" class="tick" data-mark="${i}" aria-label="Selecionar peça ${i + 1}" ${marked.has(b) ? 'checked' : ''}>` : ''}</div>`;
+    style="${ratio ? `aspect-ratio:${ratio};` : ''}background:${esc(color(fill))}">${b.url ? thumb(b.url, b.descricao) : badge('Espaço vazio')}${play ? badge(i ? '' : 'Capa') + tick(i, marked.has(b), 'imagem') : ''}</div>`;
 }
-const drop = `<div class="drop">
-  <p>Arraste arquivos para cá ou escolha o que adicionar</p>
-  <div class="row"><button type="button" class="solid" data-act="add-files">Imagens ou vídeos</button>${btn('from-media', 'Das Mídias')}${btn('add-link', 'Link do Vimeo ou YouTube')}</div></div>`;
+// Um mini case na tela do Playground: a capa, do jeito que aparece no site
+function piece(b, i) {
+  const all = images(b), n = all.length, on = marked.has(b) ? 'on' : '', ratio = !n ? `362/${Number(b.altura) || 362}` : player(all[0]) ? shape(b, all[0]) : '';
+  const label = !n ? (hasNote(b) ? 'Sem imagem' : 'Espaço vazio') : n > 1 || hasNote(b) ? `${n} ${n === 1 ? 'imagem' : 'imagens'}${hasNote(b) ? ' + texto' : ''}` : '';
+  return `<div class="media ${ratio ? '' : 'natural'} ${on}" draggable="true" data-drag="${i}" data-block="${i}" role="button" tabindex="0" aria-label="Editar mini case ${i + 1}"
+    style="${ratio ? `aspect-ratio:${ratio};` : ''}background:#d9d9d9">${thumb(all[0], b.descricao)}${badge(label)}${tick(i, !!on, 'mini case')}</div>`;
+}
+const drop = (link = true, text = 'Arraste arquivos para cá ou escolha o que adicionar') => `<div class="drop">
+  <p>${text}</p>
+  <div class="row"><button type="button" class="solid" data-act="add-files">Imagens ou vídeos</button>${btn('from-media', 'Das Mídias')}${link ? btn('add-link', 'Link do Vimeo ou YouTube') : ''}</div></div>`;
 
 // Lista de pares, como prêmios, experiência e links
 const entries = (path, items, [a, labelA, hintA], [b, labelB, hintB], add, area = true) => list(items).map((x, k) => `<div class="entry">
@@ -395,7 +410,7 @@ function projectPage({ p, i }) {
       <section class="panel"><h2>Imagens e vídeos</h2>
         ${some ? '<p class="hint">Clique em uma mídia para mudar o tamanho, trocar ou tirar. Arraste para mudar a ordem.</p>' : ''}
         <div class="blocks" data-list="blocos" ${some ? '' : 'hidden'}>${p.midia.map((b, k) => block(b, k, p.cor)).join('')}</div>
-        ${drop}
+        ${drop()}
       </section>
       <section class="panel"><h2>Final da página</h2>
         ${field('equipe', 'Equipe (Team)', p.equipe, { area: true, placeholder: 'Design: nomes separados por vírgula', hint: 'Uma função por linha.' })}
@@ -417,42 +432,72 @@ function projectPage({ p, i }) {
 }
 
 function playgroundPage() {
-  const all = blocks(), empty = all.length > 0 && all.every(b => !images(b).length);
-  return `<div class="page"><div class="page-head"><h1>Playground</h1>${btn('preview', 'Ver como fica')}</div>
-    <p class="hint">Coloque quantas imagens quiser. Todas ficam com a mesma largura, e a altura acompanha cada imagem. ${empty ? 'Os espaços cinza só marcam lugar e saem quando você adiciona a primeira.' : 'Clique em uma peça para editar e arraste para mudar a ordem. Para mexer em várias, use a caixinha de cada uma ou clique segurando Shift.'}</p>
-    ${drop}
-    <div class="blocks quad ${marked.size ? 'marking' : ''}" data-list="blocos">${all.map((b, k) => block(b, k, '#d9d9d9', true)).join('')}</div></div>`;
+  const all = blocks(), empty = all.length > 0 && all.every(b => !images(b).length && !hasNote(b));
+  return `<div class="page"><div class="page-head"><h1>Playground</h1><div class="row">${btn('preview', 'Ver como fica')}<button type="button" class="solid" data-act="new-piece">Novo mini case</button></div></div>
+    <p class="hint">${empty ? 'Os espaços cinza só marcam lugar e saem quando você cria o primeiro mini case.' : 'Clique em um mini case para editar e arraste para mudar a ordem. Para mexer em vários, use a caixinha de cada um ou clique segurando Shift.'}</p>
+    ${drop(true, 'Para criar vários de uma vez, arraste as imagens para cá: cada uma vira a capa de um mini case')}
+    <div class="blocks quad" data-list="blocos">${all.map(piece).join('')}</div></div>`;
 }
 
-// O que dá para fazer com várias peças do Playground de uma vez
-function markedTray() {
-  const picked = blocks().filter(b => marked.has(b)), n = picked.length;
-  const links = picked.some(b => player(b.url)), join = picked.filter(b => images(b).length).length > 1 && !links;
-  return `<section class="tray" aria-label="Peças selecionadas"><header><p>${n} ${n === 1 ? 'peça selecionada' : 'peças selecionadas'}</p></header>
-    ${join ? '' : `<p class="hint" style="flex:1 0 100%">${links ? 'Links do Vimeo e do YouTube não entram em um mini case com outras imagens.' : 'Selecione mais uma peça com imagem para juntar em um mini case.'}</p>`}
-    <div class="row"><button type="button" class="solid" data-act="join" ${join ? '' : 'disabled'}>Juntar em um mini case</button>${btn('marked-to', 'Levar para o começo', 'data-to="start"')}${btn('marked-to', 'Levar para o fim', 'data-to="end"')}${n < blocks().length ? btn('mark-all', 'Selecionar todas') : ''}${btn('unmark', 'Desmarcar todas')}${btn('delete-marked', 'Tirar', '', 'danger')}</div></section>`;
+// O mini case se edita como um projeto, só com as imagens e o texto do final
+function piecePage({ b, i }) {
+  const all = data.playground.playground, some = b.midia.length, link = some === 1 && (!b.midia[0].url || player(b.midia[0].url)), embed = link && player(b.midia[0].url);
+  const sound = b.midia[0]?.url && (embed || (some === 1 && isVideo(b.midia[0].url) && !hasNote(b))) ? group('Som', options('som', String(b.som === true), [['false', 'Mudo, em repetição'], ['true', 'Com som']])) : '';
+  const now = b.proporcao || '16:9', shapes = SHAPES.some(([x]) => x === now) ? SHAPES : [...SHAPES, [now, now]];
+  return `<div class="crumbs"><a class="btn plain" href="#/playground">← Playground</a><h1>Mini case ${i + 1}</h1>${btn('preview', 'Ver como fica')}</div>
+  <div class="editor">
+    <div class="work">
+      ${link ? `<section class="panel"><h2>Vídeo</h2>
+        ${embed ? `<div class="media cover">${thumb(b.midia[0].url)}</div>` : ''}
+        ${field('midia.0.url', 'Link do Vimeo ou YouTube', b.midia[0].url, { placeholder: 'https://', type: 'url', 'data-link': '' })}
+        ${embed ? group('Formato', options('proporcao', now, shapes)) + sound : ''}
+        <p class="hint">Um vídeo por link toca sozinho no Playground, sem outras imagens nem texto no final.</p></section>`
+    : `<section class="panel"><h2>Imagens</h2>
+        <p class="hint">${some ? 'A primeira é a capa, e cada clique no site mostra a próxima. Arraste para mudar a ordem.' : 'A primeira imagem vira a capa, e cada clique no site mostra a próxima.'}</p>
+        <div class="blocks quad" data-list="blocos" ${some ? '' : 'hidden'}>${b.midia.map((m, k) => block(m, k, '#d9d9d9', true)).join('')}</div>
+        ${drop(false)}${sound}
+      </section>
+      <section class="panel"><h2>Texto no final</h2>
+        <p class="hint">Aparece em um quadro depois da última imagem. O clique seguinte volta para a capa. Se ficar vazio, o quadro não aparece.</p>
+        ${field('texto', 'Texto', b.texto, { area: true, placeholder: 'Um pequeno descritivo do que é' })}
+        <div class="year">${field('ano', 'Ano', b.ano, { placeholder: '2026' })}</div>
+      </section>`}
+    </div>
+    <aside class="side">
+      <section class="panel"><div class="group"><span>Posição no Playground: ${i + 1} de ${all.length}</span><div class="options">${btn('move-piece', '← Antes', `data-by="-1" ${i ? '' : 'disabled'}`)}${btn('move-piece', 'Depois →', `data-by="1" ${i < all.length - 1 ? '' : 'disabled'}`)}</div></div></section>
+      <details class="panel" ${more ? 'open' : ''}><summary>Mais opções</summary>
+        ${link ? '' : field('descricao', 'Descrição das imagens', b.descricao, { area: true, hint: 'Para quem não enxerga e para o Google. Não aparece no site.' })}
+        <div class="row">${images(b).length > 1 ? btn('split', 'Separar em peças') : ''}${btn('delete-piece', 'Tirar do Playground', '', 'danger')}</div></details>
+    </aside></div>`;
+}
+
+// O que dá para fazer com vários itens de uma vez: mini cases no Playground, imagens dentro de um mini case
+function markedTray(v) {
+  const all = blocks(v), picked = all.filter(b => marked.has(b)), n = picked.length, main = v.name === 'playground';
+  const links = main && picked.some(b => player(images(b)[0])), join = main && !links && picked.filter(b => images(b).length).length > 1;
+  const what = main ? ['mini case selecionado', 'mini cases selecionados'] : ['imagem selecionada', 'imagens selecionadas'];
+  return `<section class="tray" aria-label="Itens selecionados"><header><p>${n} ${what[n === 1 ? 0 : 1]}</p></header>
+    ${!main || join ? '' : `<p class="hint" style="flex:1 0 100%">${links ? 'Vídeos por link não entram em um mini case com outras imagens.' : 'Selecione mais um para juntar as imagens em um só.'}</p>`}
+    <div class="row">${main ? `<button type="button" class="solid" data-act="join" ${join ? '' : 'disabled'}>Juntar em um mini case</button>` : ''}${btn('marked-to', 'Levar para o começo', 'data-to="start"')}${btn('marked-to', 'Levar para o fim', 'data-to="end"')}${n < all.length ? btn('mark-all', main ? 'Selecionar todos' : 'Selecionar todas') : ''}${btn('unmark', main ? 'Desmarcar todos' : 'Desmarcar todas')}${btn('delete-marked', 'Tirar', '', 'danger')}</div></section>`;
 }
 function trayHTML(v) {
-  if (v.name === 'playground' && marked.size) return markedTray();
+  if (marked.size) return markedTray(v);
   const b = blocks(v)[selected];
-  if (!b) return '';
-  const play = v.name === 'playground', n = blocks(v).length, embed = player(b.url), clip = b.url && (embed || isVideo(b.url)), all = play ? images(b) : [];
-  const path = `${play ? 'playground' : 'midia'}.${selected}`;
+  if (!b || v.name === 'playground') return '';
+  const n = blocks(v).length, embed = player(b.url), clip = b.url && (embed || isVideo(b.url)), project = v.name === 'projeto';
   const shapes = [...(embed ? [] : [['auto', 'Original']]), ...SHAPES];
   const now = b.proporcao || '16:9';
   if (!shapes.some(([x]) => x === now)) shapes.push([now, now]);
   return `<section class="tray" aria-label="Mídia escolhida"><header><p>${!b.url ? 'Espaço vazio' : clip ? 'Vídeo' : 'Imagem'} ${selected + 1} de ${n}</p>${btn('deselect', 'Pronto', '', 'plain')}</header>
-    ${play ? '' : group('Largura', options('largura', b.largura || 'inteira', WIDTHS))}
-    ${b.url && (!play || embed) ? group('Formato', options('proporcao', now, shapes)) : ''}
+    ${!project ? '' : `${group('Largura', options('largura', b.largura || 'inteira', WIDTHS))}
+    ${b.url ? group('Formato', options('proporcao', now, shapes)) : ''}
     ${clip ? group('Vídeo', options('som', String(b.som === true), [['false', 'Mudo, em repetição'], ['true', 'Com som']])) : ''}
-    ${!b.url || isLink(b.url) ? field(`${path}.url`, b.url && !embed ? 'Link da imagem' : 'Link do Vimeo ou YouTube', b.url, { placeholder: 'https://', type: 'url', 'data-link': '' }) : ''}
-    ${play && b.url ? field(`${path}.titulo`, 'Nome', b.titulo, { placeholder: 'Aparece embaixo da imagem (opcional)' }) + field(`${path}.detalhe`, 'Texto curto', b.detalhe, { placeholder: 'Poster, 3D, 2026 (opcional)' }) : ''}
-    ${b.url && !embed ? field(`${path}.descricao`, 'Descrição da imagem', b.descricao, { placeholder: 'Para quem não enxerga e para o Google' }) : ''}
-    ${play && b.url && !embed ? `<div class="group"><span>${all.length > 1 ? 'Imagens do mini case: a primeira é a capa, e cada clique mostra a próxima' : 'Mini case: cada clique mostra a próxima imagem'}</span><ul class="strip">${all.length > 1 ? all.map((x, k) => `<li><div class="media">${thumb(x)}</div>${btn('image-up', '←', `data-i="${k}" aria-label="Imagem ${k + 1}: mostrar antes" title="Mostrar antes" ${k ? '' : 'disabled'}`, 'plain')}${btn('image-out', '×', `data-i="${k}" aria-label="Imagem ${k + 1}: tirar" title="Tirar"`, 'plain')}</li>`).join('') : ''}<li style="border:0">${btn('add-images', all.length > 1 ? 'Adicionar mais' : 'Adicionar imagens nesta peça')}${all.length > 1 ? btn('split', 'Separar em peças') : ''}</li></ul></div>` : ''}
+    ${!b.url || isLink(b.url) ? field(`midia.${selected}.url`, b.url && !embed ? 'Link da imagem' : 'Link do Vimeo ou YouTube', b.url, { placeholder: 'https://', type: 'url', 'data-link': '' }) : ''}
+    ${b.url && !embed ? field(`midia.${selected}.descricao`, 'Descrição da imagem', b.descricao, { placeholder: 'Para quem não enxerga e para o Google' }) : ''}`}
     <div class="row">
       ${btn('move-block', '← Antes', `data-by="-1" ${selected ? '' : 'disabled'}`)}${btn('move-block', 'Depois →', `data-by="1" ${selected < n - 1 ? '' : 'disabled'}`)}
-      ${all.length > 1 ? '' : btn('swap', b.url ? 'Trocar por arquivo' : 'Escolher arquivo')}${!play && b.url && b.url !== v.p.capa ? btn('as-cover', 'Usar como capa') : ''}
-      ${btn('delete-block', play && b.url ? 'Tirar peça' : 'Tirar', '', 'danger')}</div></section>`;
+      ${btn('swap', b.url ? 'Trocar por arquivo' : 'Escolher arquivo')}${project ? b.url && b.url !== v.p.capa ? btn('as-cover', 'Usar como capa') : '' : selected ? btn('first', 'Usar como capa') : ''}
+      ${btn('delete-block', 'Tirar', '', 'danger')}</div></section>`;
 }
 
 function aboutPage() {
@@ -496,8 +541,15 @@ const number = (n, digits = 1) => n.toLocaleString('pt-BR', { maximumFractionDig
 const weight = bytes => bytes < MB ? `${Math.max(1, Math.round(bytes / 1024))} KB` : bytes < LIMIT ? `${number(bytes / MB)} MB` : `${number(bytes / LIMIT, 2)} GB`;
 
 const folderOf = path => path.split('/').slice(2, -1).join('/') || 'geral';
-let kind = '', target = null;  // target = para onde vão as mídias marcadas: um projeto ou data.playground
-const goalName = () => !target ? '' : target === data.playground ? 'Playground' : data.projetos.projetos.includes(target) ? target.titulo || 'Sem título' : '';
+let kind = '', target = null;  // target = para onde vão as mídias marcadas: um projeto, um mini case ou data.playground
+// O destino em texto, para guardar em botões e no Desfazer: "playground", "peca.2" ou o número do projeto
+const keyOf = t => t === data.playground ? 'playground' : data.playground.playground.includes(t) ? `peca.${data.playground.playground.indexOf(t)}` : String(data.projetos.projetos.indexOf(t));
+const byKey = k => k === 'playground' ? data.playground : k.startsWith('peca.') ? data.playground.playground[k.slice(5)] : data.projetos.projetos[k];
+const goalName = () => {
+  if (!target) return '';
+  const k = keyOf(target);
+  return k === 'playground' ? 'Playground' : k.startsWith('peca.') ? `Mini case ${+k.slice(5) + 1}` : k === '-1' ? '' : target.titulo || 'Sem título';
+};
 function mediaPage({ folder }) {
   const { files, code, total } = usage(), part = total / LIMIT * 100;
   const sum = a => weight(a.reduce((n, f) => n + f.size, 0)), loose = files.filter(f => !f.uses.length);
@@ -540,7 +592,7 @@ function mediaTray() {
   if (!picked.length) return '';
   const goal = goalName();
   return `<section class="tray" aria-label="Mídias selecionadas"><header><p>${count(picked.length)}, ${weight(picked.reduce((n, f) => n + f.size, 0))}</p></header>
-    <div class="row">${goal ? `<button type="button" class="solid" data-act="use-in" data-i="${target === data.playground ? 'playground' : data.projetos.projetos.indexOf(target)}">Adicionar a ${esc(goal)}</button>` : btn('use', 'Usar no site')}${app.querySelector('[data-pick]') ? btn('pick-all', 'Selecionar todas desta tela') : ''}${btn('unpick', 'Desmarcar todas')}${btn('delete-media', 'Apagar', '', 'danger')}</div></section>`;
+    <div class="row">${goal ? `<button type="button" class="solid" data-act="use-in" data-i="${keyOf(target)}">Adicionar a ${esc(goal)}</button>` : btn('use', 'Usar no site')}${app.querySelector('[data-pick]') ? btn('pick-all', 'Selecionar todas desta tela') : ''}${btn('unpick', 'Desmarcar todas')}${btn('delete-media', 'Apagar', '', 'danger')}</div></section>`;
 }
 // Atualiza as marcas sem redesenhar a página, para as fotos não piscarem
 function syncPicks() {
@@ -559,11 +611,11 @@ function deleteMedia() {
       for (const k of ['capa', 'capa_case']) if (hit(p[k])) p[k] = '';
       p.midia = p.midia.filter(b => !hit(b.url));
     }
-    // Peça com várias imagens: fica com as que sobraram
+    // Mini case com várias imagens: fica com as que sobraram
     data.playground.playground = data.playground.playground.filter(b => {
-      const all = images(b), left = all.filter(x => !hit(x));
-      if (left.length < all.length) setImages(b, left);
-      return left.length || !all.length;
+      const had = images(b).length;
+      b.midia = b.midia.filter(m => !hit(m.url));
+      return !had || images(b).length || hasNote(b);
     });
     if (hit(data.site.about.portrait)) data.site.about.portrait = '';
     for (const path of gone) if (paths.has(path)) removed.add(path); else uploads.get(path).keep = false;
@@ -590,7 +642,8 @@ function grow(root = document) {
 }
 function renderTray() {
   const v = view();
-  tray.innerHTML = ['projeto', 'playground'].includes(v.name) ? trayHTML(v) : v.name === 'midias' ? mediaTray() : '';
+  tray.innerHTML = ['projeto', 'playground', 'peca'].includes(v.name) ? trayHTML(v) : v.name === 'midias' ? mediaTray() : '';
+  grow(tray);
   document.documentElement.style.setProperty('--tray', `${tray.firstElementChild?.offsetHeight || 0}px`);
 }
 let shown = '';
@@ -598,11 +651,10 @@ function render() {
   const v = view(), key = v.name + (v.i ?? v.folder ?? ''), y = scrollY, same = key === shown;
   if (!same) { selected = -1; marked.clear(); }
   if (v.name === 'playground') {
-    const all = blocks(v), now = all[selected];
-    dropEmpty(all, now);
-    selected = all.indexOf(now);
+    selected = -1;
+    dropEmpty(blocks(v));
   }
-  app.innerHTML = { login: loginPage, projetos: projectsPage, projeto: () => projectPage(v), playground: playgroundPage, about: aboutPage, midias: () => mediaPage(v) }[v.name]();
+  app.innerHTML = { login: loginPage, projetos: projectsPage, projeto: () => projectPage(v), playground: playgroundPage, peca: () => piecePage(v), about: aboutPage, midias: () => mediaPage(v) }[v.name]();
   renderHeader(); renderTray(); if (v.name === 'midias') syncPicks(); grow();
   scrollTo({ top: same ? y : 0, behavior: 'instant' });
   shown = key;
@@ -623,18 +675,21 @@ function syncMarks() {
   app.querySelector('.quad')?.classList.toggle('marking', marked.size > 0);
   app.querySelectorAll('[data-block]').forEach(el => {
     const on = marked.has(all[+el.dataset.block]) || +el.dataset.block === selected, tick = el.querySelector('.tick');
-    el.classList.toggle('on', on); el.setAttribute('aria-pressed', on);
+    el.classList.toggle('on', on);
+    if (el.hasAttribute('aria-pressed')) el.setAttribute('aria-pressed', on);
     if (tick) tick.checked = marked.has(all[+el.dataset.block]);
   });
   renderTray();
 }
-// Depois de adicionar: uma peça abre para editar; várias ficam marcadas, prontas para juntar
+// Depois de adicionar: no Playground, vários ficam marcados, prontos para juntar em um mini case
 function showAdded(start, n) {
-  if (n < 2 || view().name !== 'playground') return select(start, true);
-  selected = -1; marked.clear();
-  blocks().slice(start, start + n).forEach(b => marked.add(b));
-  anchor = start; syncMarks();
-  app.querySelector('.blocks>.on')?.scrollIntoView({ block: 'center', behavior: 'instant' });
+  if (!inPlay()) return select(start, true);
+  if (n > 1 && view().name === 'playground') {
+    selected = -1; marked.clear();
+    blocks().slice(start, start + n).forEach(b => marked.add(b));
+    anchor = start; syncMarks();
+  }
+  app.querySelector(`[data-block="${start}"]`)?.scrollIntoView({ block: 'center', behavior: 'instant' });
 }
 function select(i, focus) {
   selected = i;
@@ -660,7 +715,7 @@ function say(message) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(hideToast, 10000);
 }
-const remember = () => { undo = { data: JSON.stringify(data), hash: location.hash, removed: [...removed], kept: [...uploads].filter(([, u]) => u.keep).map(([path]) => path), target: target === data.playground ? 'playground' : data.projetos.projetos.indexOf(target) }; };
+const remember = () => { undo = { data: JSON.stringify(data), hash: location.hash, removed: [...removed], kept: [...uploads].filter(([, u]) => u.keep).map(([path]) => path), target: target && keyOf(target) }; };
 function removing(message, change) { remember(); change(); render(); say(message); }
 
 function ask({ title, body, actions, cls = '' }) {
@@ -671,7 +726,7 @@ function ask({ title, body, actions, cls = '' }) {
 const conflict = () => ask({ title: 'O site mudou enquanto você editava', body: '<p>Alguém publicou outra versão depois que você abriu o painel. Escolha qual fica.</p>', actions: [['reload', 'Usar a versão do site e perder a minha'], ['force', 'Publicar a minha', true]] });
 
 function preview() {
-  const v = view(), copy = JSON.parse(JSON.stringify(data));
+  const v = view(), copy = Object.fromEntries(Object.keys(FILES).map(k => [k, JSON.parse(fileOf(k, data[k]))]));
   // Mídia nova ainda não está no site: a prévia usa a cópia do navegador. O final do endereço diz se é vídeo.
   const local = o => { for (const k in o) typeof o[k] === 'object' && o[k] ? local(o[k]) : typeof o[k] === 'string' && uploads.has(o[k]) && (o[k] = `${uploads.get(o[k]).url}#${o[k].split('/').pop()}`); };
   local(copy);
@@ -682,7 +737,7 @@ function preview() {
     p.slug = 'previa-deste-projeto';
     hash = `#/work/${p.slug}`;
   }
-  window.previa = { section: { playground: 'playground', about: 'about' }[v.name], ...Object.fromEntries(Object.entries(FILES).map(([k, f]) => [f, copy[k]])) };
+  window.previa = { section: { playground: 'playground', peca: 'playground', about: 'about' }[v.name], ...Object.fromEntries(Object.entries(FILES).map(([k, f]) => [f, copy[k]])) };
   dialog.className = 'preview';
   dialog.innerHTML = `<div class="bar"><div class="row">${btn('size', 'Computador', 'data-value="" aria-pressed="true"')}${btn('size', 'Celular', 'data-value="phone" aria-pressed="false"')}</div><p class="hint">Ainda não publicado</p>${btn('close', 'Fechar')}</div><iframe src="../?previa${hash}" title="Prévia do site"></iframe>`;
   dialog.showModal();
@@ -712,7 +767,7 @@ async function enter() {
 }
 
 /* ---------- Edição ---------- */
-const root = () => { const v = view(); return v.name === 'projeto' ? v.p : v.name === 'playground' ? data.playground : data.site; };
+const root = () => { const v = view(); return v.name === 'projeto' ? v.p : v.name === 'peca' ? v.b : data.site; };
 const at = path => path.split('.').reduce((o, k) => o?.[k], root());
 function put(path, value) {
   const keys = path.split('.'), last = keys.pop();
@@ -727,17 +782,18 @@ function moveMarked(to) {
 }
 const folder = p => slugify(p.slug) || slugify(p.titulo) || 'projeto';
 
-// Põe os arquivos no fim da lista e devolve a posição do primeiro
-function insert(where, files, play) {
-  where.push(...files.map(path => play ? { url: path } : { url: path, largura: 'inteira', proporcao: isVideo(path) ? '16:9' : 'auto' }));
-  if (play) dropEmpty(where);
+// Põe os arquivos no fim de "to" (um projeto, um mini case ou data.playground) e devolve a posição do primeiro
+function insert(to, files) {
+  const project = data.projetos.projetos.includes(to), where = to === data.playground ? to.playground : to.midia;
+  where.push(...files.map(path => to === data.playground ? { midia: [{ url: path }] } : project ? { url: path, largura: 'inteira', proporcao: isVideo(path) ? '16:9' : 'auto' } : { url: path }));
+  if (to === data.playground) dropEmpty(where);
   return where.length - files.length;
 }
 const here = v => v.name === 'projeto' ? folder(v.p) : 'playground';
 async function addMedia(files) {
   const v = view(), done = await addFiles(inOrder(files), here(v));
   if (!done.length) return;
-  const start = insert(blocks(v), done, v.name === 'playground');
+  const start = insert(v.p || v.b || data.playground, done);
   render(); showAdded(start, done.length);
 }
 async function setCover(files, name) {
@@ -763,7 +819,7 @@ const actions = {
     location.hash = '#/projeto/0';
   },
   set: el => {
-    const { name, value } = el.dataset, b = blocks()[selected];
+    const { name, value } = el.dataset, v = view(), b = v.name === 'peca' ? v.b : blocks(v)[selected];
     if (name === 'som') b.som = value === 'true';
     else b[name] = value;
     const back = `[data-act=set][data-name="${name}"][data-value="${CSS.escape(value)}"]`;
@@ -789,11 +845,30 @@ const actions = {
   },
   'add-files': () => pick(addMedia, { multiple: true }),
   'add-link': () => {
-    const v = view(), all = blocks(v);
-    const spot = all.push(v.name === 'playground' ? { url: '' } : { url: '', largura: 'inteira', proporcao: '16:9' }) - 1;
-    selected = spot;  // antes de redesenhar: a peça em branco escolhida fica na tela
-    render(); select(selected, true); tray.querySelector('[data-link]').focus();
+    const v = view();
+    if (v.name === 'playground') {
+      location.hash = `#/playground/${blocks(v).push({ midia: [{ url: '' }] }) - 1}`;
+      return void setTimeout(() => app.querySelector('[data-link]')?.focus(), 50);
+    }
+    const spot = blocks(v).push({ url: '', largura: 'inteira', proporcao: '16:9' }) - 1;
+    render(); select(spot, true); tray.querySelector('[data-link]').focus();
   },
+  'new-piece': () => { location.hash = `#/playground/${blocks().push({ midia: [] }) - 1}`; },
+  'move-piece': el => {
+    const { i } = view(), to = i + +el.dataset.by;
+    move(data.playground.playground, i, to);
+    shown = `peca${to}`;
+    history.replaceState(null, '', `#/playground/${to}`);
+    render(); $(`[data-act=move-piece][data-by="${el.dataset.by}"]`)?.focus({ preventScroll: true });
+  },
+  'delete-piece': () => {
+    const { i } = view();
+    remember();
+    data.playground.playground.splice(i, 1);
+    location.hash = '#/playground';
+    say('Mini case tirado');
+  },
+  first: () => { move(blocks(), selected, 0); selected = 0; render(); },
   swap: () => {
     const v = view(), b = blocks(v)[selected];
     pick(async files => {
@@ -803,27 +878,29 @@ const actions = {
       b.url = path; render();
     });
   },
-  'add-images': () => {
-    const v = view(), b = blocks(v)[selected];
-    pick(async files => { setImages(b, [...images(b), ...await addFiles(inOrder(files), here(v))]); render(); }, { multiple: true });
-  },
-  'image-up': el => { const b = blocks()[selected], all = images(b); move(all, +el.dataset.i, el.dataset.i - 1); setImages(b, all); render(); },
-  'image-out': el => { const at = selected; removing('Imagem tirada da peça', () => { const b = blocks()[at], all = images(b); all.splice(+el.dataset.i, 1); setImages(b, all); }); },
   'move-block': el => { const to = selected + +el.dataset.by; move(blocks(), selected, to); selected = to; render(); tray.querySelector(`[data-by="${el.dataset.by}"]`)?.focus({ preventScroll: true }); },
-  'delete-block': () => { const at = selected; removing(view().name === 'playground' ? 'Peça tirada' : 'Mídia tirada', () => { blocks().splice(at, 1); selected = -1; }); },
-  split: () => { const at = selected; removing('Imagens separadas', () => { const b = blocks()[at], [first, ...rest] = images(b); setImages(b, [first]); blocks().splice(at + 1, 0, ...rest.map(url => ({ url }))); }); },
+  'delete-block': () => { const at = selected; removing('Mídia tirada', () => { blocks().splice(at, 1); selected = -1; }); },
+  split: () => {
+    const { b, i } = view();
+    remember();
+    const [first, ...rest] = b.midia;
+    b.midia = [first];
+    data.playground.playground.splice(i + 1, 0, ...rest.map(m => ({ midia: [m] })));
+    location.hash = '#/playground';
+    say('Imagens separadas');
+  },
   join: () => {
     const all = blocks(), picked = all.filter(b => marked.has(b) && images(b).length), [first, ...rest] = picked;
-    removing(`${picked.length} peças juntas em um mini case`, () => {
-      setImages(first, picked.flatMap(images));
-      for (const k of ['titulo', 'detalhe', 'descricao']) if (!first[k]) { const other = rest.find(b => b[k]); if (other) first[k] = other[k]; }
-      rest.forEach(b => all.splice(all.indexOf(b), 1));
-      marked.clear();
-    });
-    select(blocks().indexOf(first), true);
+    remember();
+    first.midia = picked.flatMap(b => b.midia.filter(m => m.url));
+    for (const k of ['texto', 'ano', 'descricao']) if (!first[k]) { const other = rest.find(b => b[k]); if (other) first[k] = other[k]; }
+    rest.forEach(b => all.splice(all.indexOf(b), 1));
+    marked.clear();
+    location.hash = `#/playground/${all.indexOf(first)}`;
+    say(`${picked.length} juntos em um mini case`);
   },
   'marked-to': el => { remember(); moveMarked(el.dataset.to === 'start' ? 0 : blocks().length); render(); say('Ordem mudada'); },
-  'delete-marked': () => { const n = marked.size; removing(n === 1 ? 'Peça tirada' : `${n} peças tiradas`, () => { const all = blocks(); all.splice(0, all.length, ...all.filter(b => !marked.has(b))); marked.clear(); }); },
+  'delete-marked': () => { const n = marked.size; removing(n === 1 ? '1 item tirado' : `${n} itens tirados`, () => { const all = blocks(); all.splice(0, all.length, ...all.filter(b => !marked.has(b))); marked.clear(); }); },
   'mark-all': () => { selected = -1; blocks().forEach(b => marked.add(b)); syncMarks(); },
   unmark: () => { marked.clear(); syncMarks(); },
   deselect: () => select(-1),
@@ -841,7 +918,7 @@ const actions = {
   undo: () => {
     if (!undo) return;
     data = JSON.parse(undo.data); selected = -1; marked.clear(); hideToast();
-    target = undo.target === 'playground' ? data.playground : data.projetos.projetos[undo.target] || null;
+    target = undo.target ? byKey(undo.target) || null : null;
     removed.clear(); undo.removed.forEach(path => removed.add(path));
     uploads.forEach((u, path) => { u.keep = undo.kept.includes(path); });
     const { hash } = undo; undo = null;
@@ -852,17 +929,17 @@ const actions = {
   'other-key': () => { dialog.close(); logout('Suas alterações estão guardadas nesta aba. Entre com outra chave para continuar.'); },
   'up-files': () => pick(files => addToLibrary(files, view().folder), { multiple: true }),
   'up-folder': () => pick(files => addToLibrary(files, view().folder), { multiple: true, dir: true }),
-  'from-media': () => { const v = view(); target = v.p || data.playground; chosen.clear(); location.hash = '#/midias'; },
+  'from-media': () => { const v = view(); target = v.p || v.b || data.playground; chosen.clear(); location.hash = '#/midias'; },
   unpick: () => { chosen.clear(); syncPicks(); },
   'pick-all': () => { app.querySelectorAll('[data-pick]').forEach(t => chosen.add(t.dataset.pick)); syncPicks(); },
   use: () => ask({ title: 'Adicionar em qual lugar?', body: `<div class="choices">${btn('use-in', 'Playground', 'data-i="playground"')}${data.projetos.projetos.map((p, i) => btn('use-in', esc(p.titulo || 'Sem título'), `data-i="${i}"`)).join('')}</div>`, actions: [['close', 'Cancelar']] }),
   'use-in': el => {
-    const { i } = el.dataset, play = i === 'playground';
+    const { i } = el.dataset;
     dialog.close();
     const files = usage().files.filter(f => chosen.has(f.path)).map(f => f.path).sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
-    const start = insert(play ? data.playground.playground : data.projetos.projetos[i].midia, files, play);
+    const start = insert(byKey(i), files);
     target = null; chosen.clear();
-    location.hash = play ? '#/playground' : `#/projeto/${i}`;
+    location.hash = i === 'playground' ? '#/playground' : i.startsWith('peca.') ? `#/playground/${i.slice(5)}` : `#/projeto/${i}`;
     setTimeout(() => showAdded(start, files.length), 50);
   },
   'delete-media': () => {
@@ -891,17 +968,18 @@ document.addEventListener('click', e => {
   }
   if (e.target.matches('[data-mark]')) return;  // a caixinha é tratada no change
   const el = e.target.closest('[data-block]');
-  if (el && view().name === 'playground') {
+  if (el && inPlay()) {
     const i = +el.dataset.block, several = e.metaKey || e.ctrlKey;
     if (several && selected >= 0 && selected !== i) marked.add(blocks()[selected]);
     if (several || (e.shiftKey && anchor >= 0) || marked.size) return mark(i, e.shiftKey ? { on: true, range: true } : {});
   }
+  if (el && view().name === 'playground') return void (location.hash = `#/playground/${el.dataset.block}`);
   if (el && +el.dataset.block !== selected) select(+el.dataset.block);
 });
 dialog.addEventListener('close', () => { dialog.innerHTML = ''; });
 document.addEventListener('focusin', e => {
   // Foi para outro campo da página: a bandeja da foto sai do caminho
-  if (selected >= 0 && e.target.dataset.path && app.contains(e.target)) select(-1);
+  if ((selected >= 0 || marked.size) && e.target.dataset.path && app.contains(e.target)) select(-1);
 });
 document.addEventListener('submit', async e => {
   e.preventDefault();
@@ -966,14 +1044,14 @@ document.addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); if (data && dirty() && !busy && !dialog.open) { document.activeElement?.blur(); actions.publish(); } }
   if (e.key === 'Enter' && e.target.dataset?.path === 'titulo') e.preventDefault();
   if (dialog.open) return;
-  if (view().name === 'playground' && !busy && !e.target.matches?.('input:not([type=checkbox]),textarea')) {
+  if (inPlay() && !busy && !e.target.matches?.('input:not([type=checkbox]),textarea')) {
     if ((e.metaKey || e.ctrlKey) && e.key === 'a') { e.preventDefault(); return actions['mark-all'](); }
     if ((e.key === 'Delete' || e.key === 'Backspace') && (marked.size || selected >= 0)) { e.preventDefault(); return actions[marked.size ? 'delete-marked' : 'delete-block'](); }
   }
   if (e.key === 'Escape' && marked.size) actions.unmark();
   if (e.key === 'Escape' && selected >= 0) select(-1);
   if (e.key === 'Escape' && chosen.size) { chosen.clear(); syncPicks(); }
-  if (e.target.matches?.('.media[data-block]') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select(+e.target.dataset.block); tray.querySelector('.options button')?.focus(); }
+  if (e.target.matches?.('.media[data-block]') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (view().name === 'playground') location.hash = `#/playground/${e.target.dataset.block}`; else { select(+e.target.dataset.block); tray.querySelector('.options button,.row button:not(:disabled)')?.focus(); } }
 });
 
 /* ---------- Arrastar ---------- */
@@ -1026,7 +1104,7 @@ document.addEventListener('drop', e => {
     e.preventDefault();
     clear();
     const v = view();
-    if (!['projeto', 'playground', 'midias'].includes(v.name) || busy) return;
+    if (!['projeto', 'playground', 'peca', 'midias'].includes(v.name) || busy) return;
     const cover = e.target.closest('[data-cover]');
     forget();
     dropped(e.dataTransfer).then(files => v.name === 'midias' ? addToLibrary(files, v.folder) : cover ? setCover(files, cover.dataset.cover) : addMedia(files));
@@ -1046,6 +1124,8 @@ addEventListener('hashchange', () => {
   if (!/^(midias)$/.test(view().name)) { target = null; chosen.clear(); }
   // Projeto novo que ficou em branco não vira um card vazio
   const all = data?.projetos.projetos, blank = p => !p.titulo && !p.slug && !p.capa && !p.capa_case && !p.descricao && !p.midia.length;
+  // Mini case novo sem nada também sai, a não ser que as imagens dele estejam sendo escolhidas em Mídias
+  if (data && view().name !== 'peca') data.playground.playground = data.playground.playground.filter(b => images(b).length || hasNote(b) || b.altura || b === target);
   if (all && view().name !== 'projeto') data.projetos.projetos = all.filter(p => !blank(p));
   render();
 });

@@ -1,7 +1,6 @@
 const app = document.getElementById('app');
 const header = document.getElementById('header');
 const intro = document.getElementById('intro');
-const lightbox = document.getElementById('lightbox');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 let data, homeScroll = 0, current = null, pendingSection = null, observer, loader, films, ahead, players, posters = {}, ticking = false;
 
@@ -222,24 +221,21 @@ function pieces(all) {
 }
 // One Playground piece: image, GIF, video file or YouTube/Vimeo link. Every field is optional.
 // "imagens" lists the files that come after "url": each click shows the next one, with no animation.
-// "titulo" and "detalhe" are the caption of the mini case, under the image.
+// "texto" and "ano" make a last slide: a short note about the piece. The next click goes back to the first image.
 function piece(m, i) {
-  const player = embed(text(m.url)), title = text(m.titulo), detail = text(m.detalhe), alt = text(m.descricao) || title;
-  const caption = title || detail ? `<figcaption>${title ? `<p>${esc(title)}</p>` : ''}${detail ? `<p class="pre muted">${esc(detail)}</p>` : ''}</figcaption>` : '';
-  const wrap = inner => `<figure class="reveal" style="--d:${(i % 4) * 70}ms">${inner}${caption}</figure>`;
+  const player = embed(text(m.url)), alt = text(m.descricao), about = text(m.texto), year = text(m.ano);
+  const wrap = inner => `<figure class="reveal" style="--d:${(i % 4) * 70}ms">${inner}</figure>`;
   const files = [m.url, ...list(m.imagens)].map(text).filter(u => u && !embed(u));
-  const url = player ? text(m.url) : files[0] || '';
   // Every piece has the column width. Files always set their own height, whole and uncropped;
   // "proporcao" only shapes YouTube/Vimeo players and "altura" only sizes empty slots.
   const [w, h] = String(m.proporcao || '').split(':').map(Number);
-  const fit = url && !player;
-  const ratio = player ? (w && h ? `${w}/${h}` : '16/9') : Number(m.altura) ? `362/${Number(m.altura)}` : '1';
-  const style = fit ? '' : `style="aspect-ratio:${ratio}"`;
-  const cls = `media${fit ? ' natural' : ''}`;
-  if (player) return wrap(`<div class="${cls}" ${style}>${frame(player, alt || 'Video', m.som === true)}</div>`);
-  if (!url) return wrap(`<div class="${cls}" ${style}></div>`);
-  if (files.length > 1) return wrap(`<button type="button" class="${cls}" ${style} data-swap="${esc(alt || 'Experiment ' + (i + 1))}" aria-label="${esc(alt || 'Experiment ' + (i + 1))}, 1 of ${files.length}">${files.map(f => media(f, alt)).join('').replace(/^<\w+/, '$& class="on"')}</button>`);
-  return wrap(`<button type="button" class="${cls}" ${style} data-zoom="${src(url)}" data-alt="${esc(alt)}"${m.som === true ? ' data-sound' : ''} aria-label="Open ${esc(alt || 'experiment ' + (i + 1))}">${media(url, alt)}</button>`);
+  if (player) return wrap(`<div class="media" style="aspect-ratio:${w && h ? `${w}/${h}` : '16/9'}">${frame(player, alt || 'Video', m.som === true)}</div>`);
+  if (!files.length) return wrap(`<div class="media" style="aspect-ratio:${Number(m.altura) ? `362/${Number(m.altura)}` : '1'}"></div>`);
+  const slides = files.map(f => media(f, alt));
+  if (about || year) slides.push(`<span class="note">${about ? `<span class="pre">${esc(about)}</span>` : ''}${year ? `<span>${esc(year)}</span>` : ''}</span>`);
+  if (slides.length === 1) return wrap(`<div class="media natural">${m.som === true && isVideo(files[0]) ? ui(media(files[0], alt, false, true)) : slides[0]}</div>`);
+  const name = esc(alt || 'Experiment ' + (i + 1));
+  return wrap(`<button type="button" class="media natural" data-swap="${name}" aria-label="${name}, 1 of ${slides.length}">${slides.join('').replace(/^<\w+/, '$& class="on"')}</button>`);
 }
 
 function home() {
@@ -426,7 +422,6 @@ function route() {
   if (from === '') homeScroll = scrollY;
   const arcade = location.hash === '#/arcade';
   current = project ? project.slug : arcade ? 'arcade' : '';
-  if (lightbox.open) lightbox.close();
 
   // The cover that was clicked (or that we return to) morphs into the case hero.
   const name = el => el && (el.style.viewTransitionName = 'hero');
@@ -474,7 +469,7 @@ async function swapNext(box) {
   next.classList.add('on');
   [now, next].forEach(el => el.tagName === 'VIDEO' && sync(el));
   const all = [...box.children];
-  box.setAttribute('aria-label', `${box.dataset.swap}, ${all.indexOf(next) + 1} of ${all.length}`);
+  box.setAttribute('aria-label', `${box.dataset.swap}, ${all.indexOf(next) + 1} of ${all.length}${next.matches('.note') ? `: ${[...next.children].map(el => el.textContent).join(', ')}` : ''}`);
 }
 
 // Old text drifts up and fades, new text rises in (same easing as the rest of the site).
@@ -509,16 +504,7 @@ document.addEventListener('click', async e => {
   }
   const swap = e.target.closest('[data-swap]');
   if (swap) swapNext(swap);
-  const zoom = e.target.closest('[data-zoom]');
-  if (zoom) {
-    const path = zoom.dataset.zoom;
-    lightbox.querySelector('div').innerHTML = isVideo(path)
-      ? `<video src="${esc(path)}" controls controlslist="nodownload" disablepictureinpicture autoplay loop playsinline${zoom.hasAttribute('data-sound') ? '' : ' muted'}></video>` : `<img src="${esc(path)}" alt="${esc(zoom.dataset.alt)}">`;
-    lightbox.showModal();
-  }
 });
-lightbox.addEventListener('click', e => { if (!e.target.matches('img,video')) lightbox.close(); });
-lightbox.addEventListener('close', () => lightbox.querySelector('video')?.pause());
 addEventListener('keydown', e => {
   if (!current || e.altKey || e.metaKey || e.ctrlKey || e.target.matches('video,input,textarea')) return;
   const sel = e.key === 'ArrowLeft' ? '.prev' : e.key === 'ArrowRight' ? '.next' : e.key === 'Escape' ? '[data-section="top"]' : null;
@@ -550,5 +536,5 @@ Promise.all([
 
 // Deterrent against casual downloading (cannot stop screenshots or developer tools).
 ['contextmenu', 'dragstart'].forEach(type => addEventListener(type, e => {
-  if (e.target.closest?.('.media, .lightbox, img, video')) e.preventDefault();
+  if (e.target.closest?.('.media, img, video')) e.preventDefault();
 }));
