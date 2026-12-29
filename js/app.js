@@ -254,7 +254,7 @@ function home() {
     ${row('Links', `<div class="links">${(a.links || []).map(l => safeUrl(l.url)
         ? `<a class="link" href="${safeUrl(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>` : `<span>${esc(l.label)}</span>`).join('')}
       <a class="link" href="mailto:${esc(data.site.email)}">${esc(data.site.email)}</a></div>`)}
-    ${row('', '<a class="link" href="#/arcade">Wanna have fun?</a>')}
+    ${row('', '<a class="link" href="#/arcade">Done judging my kerning?</a>')}
   </div></section>`;
 }
 
@@ -358,7 +358,7 @@ function spy() {
   header.querySelector('.dot').style.transform = `translateY(${index * 15}px)`;
 }
 
-// The secret page, reached only through "Wanna have fun?" at the end of About.
+// The secret page, reached only through "Done judging my kerning?" at the end of About.
 let arcadeView;
 function openArcade() {
   if (arcadeView) return;
