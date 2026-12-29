@@ -254,6 +254,7 @@ function home() {
     ${row('Links', `<div class="links">${(a.links || []).map(l => safeUrl(l.url)
         ? `<a class="link" href="${safeUrl(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>` : `<span>${esc(l.label)}</span>`).join('')}
       <a class="link" href="mailto:${esc(data.site.email)}">${esc(data.site.email)}</a></div>`)}
+    ${row('', '<a class="link" href="#/arcade">Wanna have fun?</a>')}
   </div></section>`;
 }
 
@@ -357,7 +358,7 @@ function spy() {
   header.querySelector('.dot').style.transform = `translateY(${index * 15}px)`;
 }
 
-// The secret page, reached only through "Wanna have fun?" in the footer.
+// The secret page, reached only through "Wanna have fun?" at the end of About.
 let arcadeView;
 function openArcade() {
   if (arcadeView) return;
@@ -430,7 +431,6 @@ function route() {
     if (!project && !arcade && !homeView) { homeView = view(); homeView.innerHTML = home(); }
     if (homeView) homeView.hidden = !!project || arcade;
     if (arcadeView) arcadeView.hidden = !arcade;
-    document.getElementById('footer').hidden = arcade;
     caseViews.forEach(el => el.hidden = true);
     const caseView = project && caseFor(project);
     if (caseView) caseView.hidden = false;
