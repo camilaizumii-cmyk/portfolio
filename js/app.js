@@ -84,7 +84,7 @@ function vimeo(frameEl) {
 
 // Silent loops: they start from the beginning when they reach the screen, and wait at 0 while away.
 function sync(film) {
-  const on = film.dataset.on === '1';
+  const on = film.dataset.on === '1' && !film.matches('[data-swap]>:not(.on)');
   if (film.tagName === 'VIDEO') {
     if (on) film.play().catch(() => {});
     else { film.pause(); if (film.readyState) film.currentTime = 0; }
@@ -220,8 +220,11 @@ const entries = list => `<div class="stack">${(list || []).map(e => `<div><p>${e
 const row = (label, body) => `<div class="row reveal"><h3>${label}</h3><div>${body}</div></div>`;
 
 // One Playground piece: image, GIF, video file or YouTube/Vimeo link. Every field is optional.
+// "imagens" lists the files that come after "url": each click shows the next one, with no animation.
 function piece(m, i) {
-  const url = text(m.url), player = embed(url), alt = text(m.descricao);
+  const player = embed(text(m.url)), alt = text(m.descricao);
+  const files = [m.url, ...list(m.imagens)].map(text).filter(u => u && !embed(u));
+  const url = player ? text(m.url) : files[0] || '';
   // Files keep their own proportion at the column width. "altura" only sizes empty slots.
   const [w, h] = String(m.proporcao || '').split(':').map(Number);
   const fixed = w && h ? `${w}/${h}` : '';
@@ -231,6 +234,7 @@ function piece(m, i) {
   const cls = `media reveal${fit ? ' natural' : ''}`;
   if (player) return `<div class="${cls}" ${style}>${frame(player, alt || 'Video', m.som === true)}</div>`;
   if (!url) return `<div class="${cls}" ${style}></div>`;
+  if (files.length > 1) return `<button type="button" class="${cls}" ${style} data-swap="${esc(alt || 'Experiment ' + (i + 1))}" aria-label="${esc(alt || 'Experiment ' + (i + 1))}, 1 of ${files.length}">${files.map(f => media(f, alt)).join('').replace(/^<\w+/, '$& class="on"')}</button>`;
   return `<button type="button" class="${cls}" ${style} data-zoom="${src(url)}" data-alt="${esc(alt)}"${m.som === true ? ' data-sound' : ''} aria-label="Open ${esc(alt || 'experiment ' + (i + 1))}">${media(url, alt)}</button>`;
 }
 
@@ -336,7 +340,7 @@ function hydrate() {
   app.querySelectorAll('img').forEach(img => {
     const done = () => img.classList.add('loaded');
     img.complete ? done() : img.addEventListener('load', done, { once: true });
-    img.addEventListener('error', () => { const box = img.closest('.natural'); if (box) { box.classList.remove('natural'); box.style.aspectRatio = '1'; } img.remove(); }, { once: true });
+    img.addEventListener('error', () => { const box = img.closest('.natural'); if (img.matches('[data-swap]>.on')) (img.nextElementSibling || img.parentElement.firstElementChild).classList.add('on'); if (box?.children.length === 1) { box.classList.remove('natural'); box.style.aspectRatio = '1'; } img.remove(); }, { once: true });
   });
 }
 
@@ -456,6 +460,19 @@ function route() {
   } else update();
 }
 
+// Shows the next file of a Playground piece, in the same frame. It waits until an image can be painted, so nothing blinks.
+async function swapNext(box) {
+  const now = box.querySelector('.on'), next = now?.nextElementSibling || box.firstElementChild;
+  if (!next || next === now) return;
+  if (next.tagName === 'IMG') await next.decode().catch(() => {});
+  if (!next.isConnected || !now.classList.contains('on')) return;
+  now.classList.remove('on');
+  next.classList.add('on');
+  [now, next].forEach(el => el.tagName === 'VIDEO' && sync(el));
+  const all = [...box.children];
+  box.setAttribute('aria-label', `${box.dataset.swap}, ${all.indexOf(next) + 1} of ${all.length}`);
+}
+
 // Old text drifts up and fades, new text rises in (same easing as the rest of the site).
 async function swapText(el, value) {
   if (reduced.matches || !el.animate) { el.textContent = value; return; }
@@ -486,6 +503,8 @@ document.addEventListener('click', async e => {
       copy.timer = setTimeout(() => swapText(label, copy.dataset.copy), 1600);
     } catch { location.href = `mailto:${copy.dataset.copy}`; }
   }
+  const swap = e.target.closest('[data-swap]');
+  if (swap) swapNext(swap);
   const zoom = e.target.closest('[data-zoom]');
   if (zoom) {
     const path = zoom.dataset.zoom;

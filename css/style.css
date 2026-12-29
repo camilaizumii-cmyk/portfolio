@@ -117,6 +117,12 @@ a.link:hover,button:hover>.link,button:focus-visible>.link,.link:focus-visible{b
 .playground{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gap);align-items:start}
 .playground .media{width:100%;display:block;border:0}
 .playground button.media{cursor:zoom-in;text-align:left}
+/* Pieces with several images: the first one sets the frame, the others show whole inside it, and the change is instant */
+.playground button[data-swap]{cursor:pointer;touch-action:manipulation}
+.playground [data-swap]:has(.loaded){background:none}
+.playground [data-swap]>:not(.on){visibility:hidden}
+.playground [data-swap]>:not(:first-child){transition:transform 1.1s var(--ease)}
+.playground .natural[data-swap]>:not(:first-child){position:absolute;height:100%;object-fit:contain}
 .playground button:hover img,.playground button:hover video{transform:scale(1.03)}
 
 /* Two columns: About and case pages */
