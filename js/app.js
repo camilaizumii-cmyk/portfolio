@@ -513,6 +513,27 @@ addEventListener('keydown', e => {
 addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(spy); } }, { passive: true });
 addEventListener('resize', spy);
 
+// The site's own cursor, only with a mouse or trackpad. It grows 10% over anything clickable.
+// Mini cases that change on click keep the arrow (see [data-swap] in the CSS).
+if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+  const cursor = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'cursor' }));
+  cursor.setAttribute('aria-hidden', 'true');
+  const show = on => { cursor.classList.toggle('on', on); document.documentElement.classList.toggle('has-cursor', on); };
+  // "pointerover" also fires when the page scrolls under a mouse that is standing still.
+  ['pointermove', 'pointerover'].forEach(type => addEventListener(type, e => {
+    if (e.pointerType !== 'mouse') return show(false);
+    const on = selector => !!e.target.closest?.(selector);
+    cursor.style.translate = `${e.clientX}px ${e.clientY}px`;
+    cursor.classList.toggle('over', on('a[href],button:not(:disabled),input,.board,.maze'));
+    // The page can't follow the mouse inside a video player: the normal cursor comes back.
+    show(!on('iframe,[data-swap]'));
+  }));
+  addEventListener('pointerdown', () => cursor.classList.add('down'));
+  ['pointerup', 'pointercancel'].forEach(type => addEventListener(type, () => cursor.classList.remove('down')));
+  document.documentElement.addEventListener('pointerleave', () => show(false));
+  addEventListener('blur', () => show(false));
+}
+
 history.scrollRestoration = 'manual';
 // In the panel's preview (/admin), content that is not published yet comes from the panel's window.
 const draft = location.search === '?previa' && parent !== window && parent.previa;

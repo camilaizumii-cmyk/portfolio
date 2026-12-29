@@ -162,6 +162,14 @@ a.link:hover,button:hover>.link,button:focus-visible>.link,.link:focus-visible{b
 @container (max-width:520px){.player-time{display:none}}
 
 
+/* Cursor: a dot that inverts the colours under it, bigger over links and buttons, smaller while pressed */
+.cursor{position:fixed;left:0;top:0;z-index:100;pointer-events:none;mix-blend-mode:difference;opacity:0}
+.cursor::before{content:"";display:block;width:15px;height:15px;border-radius:50%;background:#fff;translate:-50% -50%;transition:scale .2s cubic-bezier(.65,0,.15,1)}
+.cursor.on{opacity:1}
+.cursor.over::before{scale:1.1}
+.cursor.down::before{scale:.53}
+.has-cursor,.has-cursor *{cursor:none!important}
+
 /* Motion */
 .reveal{opacity:0;transform:translateY(16px);transition:opacity .8s var(--ease),transform .8s var(--ease);transition-delay:var(--d,0ms)}
 .reveal.in{opacity:1;transform:none}
