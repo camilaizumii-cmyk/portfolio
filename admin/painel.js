@@ -428,9 +428,9 @@ function playgroundPage() {
 function markedTray() {
   const picked = blocks().filter(b => marked.has(b)), n = picked.length;
   const links = picked.some(b => player(b.url)), join = picked.filter(b => images(b).length).length > 1 && !links;
-  return `<section class="tray" aria-label="Peças selecionadas"><header><p>${n} ${n === 1 ? 'peça selecionada' : 'peças selecionadas'}</p>${btn('unmark', 'Limpar seleção', '', 'plain')}</header>
+  return `<section class="tray" aria-label="Peças selecionadas"><header><p>${n} ${n === 1 ? 'peça selecionada' : 'peças selecionadas'}</p></header>
     ${join ? '' : `<p class="hint" style="flex:1 0 100%">${links ? 'Links do Vimeo e do YouTube não entram em um mini case com outras imagens.' : 'Selecione mais uma peça com imagem para juntar em um mini case.'}</p>`}
-    <div class="row"><button type="button" class="solid" data-act="join" ${join ? '' : 'disabled'}>Juntar em um mini case</button>${btn('marked-to', 'Levar para o começo', 'data-to="start"')}${btn('marked-to', 'Levar para o fim', 'data-to="end"')}${n < blocks().length ? btn('mark-all', 'Selecionar todas') : ''}${btn('delete-marked', 'Tirar', '', 'danger')}</div></section>`;
+    <div class="row"><button type="button" class="solid" data-act="join" ${join ? '' : 'disabled'}>Juntar em um mini case</button>${btn('marked-to', 'Levar para o começo', 'data-to="start"')}${btn('marked-to', 'Levar para o fim', 'data-to="end"')}${n < blocks().length ? btn('mark-all', 'Selecionar todas') : ''}${btn('unmark', 'Desmarcar todas')}${btn('delete-marked', 'Tirar', '', 'danger')}</div></section>`;
 }
 function trayHTML(v) {
   if (v.name === 'playground' && marked.size) return markedTray();
@@ -539,8 +539,8 @@ function mediaTray() {
   const picked = usage().files.filter(f => chosen.has(f.path));
   if (!picked.length) return '';
   const goal = goalName();
-  return `<section class="tray" aria-label="Mídias selecionadas"><header><p>${count(picked.length)}, ${weight(picked.reduce((n, f) => n + f.size, 0))}</p>${btn('unpick', 'Limpar seleção', '', 'plain')}</header>
-    <div class="row">${goal ? `<button type="button" class="solid" data-act="use-in" data-i="${target === data.playground ? 'playground' : data.projetos.projetos.indexOf(target)}">Adicionar a ${esc(goal)}</button>` : btn('use', 'Usar no site')}${app.querySelector('[data-pick]') ? btn('pick-all', 'Selecionar todas desta tela') : ''}${btn('delete-media', 'Apagar', '', 'danger')}</div></section>`;
+  return `<section class="tray" aria-label="Mídias selecionadas"><header><p>${count(picked.length)}, ${weight(picked.reduce((n, f) => n + f.size, 0))}</p></header>
+    <div class="row">${goal ? `<button type="button" class="solid" data-act="use-in" data-i="${target === data.playground ? 'playground' : data.projetos.projetos.indexOf(target)}">Adicionar a ${esc(goal)}</button>` : btn('use', 'Usar no site')}${app.querySelector('[data-pick]') ? btn('pick-all', 'Selecionar todas desta tela') : ''}${btn('unpick', 'Desmarcar todas')}${btn('delete-media', 'Apagar', '', 'danger')}</div></section>`;
 }
 // Atualiza as marcas sem redesenhar a página, para as fotos não piscarem
 function syncPicks() {

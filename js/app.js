@@ -102,10 +102,6 @@ function sync(film) {
     }).catch(() => { if (!window.Vimeo) film.classList.add('live'); }); // no library to tell when it starts
   }
 }
-function restart(film) {
-  if (film.tagName === 'VIDEO') { film.currentTime = 0; film.play().catch(() => {}); }
-  else if (film.src?.includes('vimeo')) vimeo(film).then(p => p.setCurrentTime(0).then(() => p.play())).catch(() => {});
-}
 
 // Wires the controls of one video with sound.
 function control(box) {
@@ -449,7 +445,7 @@ function route() {
     setTitle(project ? `${project.tab || project.title} — ${data.site.name}` : arcade ? `Arcade — ${data.site.name}` : data.site.name);
     hydrate();
     remeasureAll(800); // after the page transition
-    // After the preloader, so the home's own videos come first. Skipped in data-saver mode.
+    // A little later, so the home's own videos come first. Skipped in data-saver mode.
     if (current === '' && !navigator.connection?.saveData) setTimeout(() => homeView.querySelectorAll('.work').forEach(c => warmer.observe(c)), 2500);
     requestAnimationFrame(spy);
     if (project || arcade) { name(caseView?.querySelector('.hero')); scrollTo({ top: 0, behavior: 'instant' }); spy(); }
@@ -556,25 +552,3 @@ Promise.all([
 ['contextmenu', 'dragstart'].forEach(type => addEventListener(type, e => {
   if (e.target.closest?.('.media, .lightbox, img, video')) e.preventDefault();
 }));
-
-// Preloader: at least 2s, then until the home videos on screen are running, never more than 3.5s.
-// Leaving, the name travels to its place in the header and the white fades to reveal the page.
-const preloader = document.getElementById('preloader');
-document.documentElement.classList.add('loading');
-(function wait() {
-  const onScreen = () => [...app.querySelectorAll('.work iframe, .work video')].filter(f => f.getBoundingClientRect().top < innerHeight);
-  const ready = app.childElementCount && onScreen().every(f => f.tagName === 'VIDEO' || f.classList.contains('live'));
-  if (performance.now() < 3500 && (draft ? !app.childElementCount : performance.now() < 2000 || !ready)) return setTimeout(wait, 100);
-  const word = preloader.querySelector('b'), target = header.querySelector('.name');
-  if (target) {
-    const range = document.createRange();
-    range.selectNodeContents(target);
-    const to = range.getBoundingClientRect();
-    range.selectNodeContents(word);
-    const from = range.getBoundingClientRect();
-    word.style.translate = `${to.left - from.left}px ${to.top - from.top}px`;
-  }
-  preloader.classList.add('done');
-  onScreen().forEach(restart); // the home opens with its videos at the very start
-  setTimeout(() => { document.documentElement.classList.remove('loading'); preloader.remove(); }, 1000);
-})();
