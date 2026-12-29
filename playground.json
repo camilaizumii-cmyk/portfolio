@@ -1,88 +1,29 @@
 {
   "playground": [
     {
-      "url": "",
-      "altura": 386,
-      "proporcao": "",
-      "descricao": "",
-      "som": false
+      "url": "assets/uploads/playground/1cb18991ad85da5a4ebce4bbf765ca68.jpg",
+      "imagens": [
+        "assets/uploads/playground/5e53bc80605090cdca6bbc3bdc72d6e1.jpg",
+        "assets/uploads/playground/6e81a4f6dff1d8e437780a4630306a9d.jpg"
+      ]
     },
     {
-      "url": "",
-      "altura": 311,
-      "proporcao": "",
-      "descricao": "",
-      "som": false
+      "url": "assets/uploads/playground/512f48b8379d30e6c52f51eebedb9bc1.jpg"
     },
     {
-      "url": "",
-      "altura": 454,
-      "proporcao": "",
-      "descricao": "",
-      "som": false
+      "url": "assets/uploads/playground/47815c0b6bddda92047a80100c995f6a.jpg"
     },
     {
-      "url": "",
-      "altura": 284,
-      "proporcao": "",
-      "descricao": "",
-      "som": false
+      "url": "assets/uploads/playground/54246106a6b998d3662e7e35dd20244e.jpg"
     },
     {
-      "url": "",
-      "altura": 311,
-      "proporcao": "",
-      "descricao": "",
-      "som": false
+      "url": "assets/uploads/playground/e6c119e960ec1a0ac0e66042c998f35b.jpg"
     },
     {
-      "url": "",
-      "altura": 419,
-      "proporcao": "",
-      "descricao": "",
-      "som": false
+      "url": "assets/uploads/playground/a61d769e21802b6ca00a8542c8ec2c73.jpg"
     },
     {
-      "url": "",
-      "altura": 358,
-      "proporcao": "",
-      "descricao": "",
-      "som": false
-    },
-    {
-      "url": "",
-      "altura": 419,
-      "proporcao": "",
-      "descricao": "",
-      "som": false
-    },
-    {
-      "url": "",
-      "altura": 355,
-      "proporcao": "",
-      "descricao": "",
-      "som": false
-    },
-    {
-      "url": "",
-      "altura": 169,
-      "proporcao": "",
-      "descricao": "",
-      "som": false
-    },
-    {
-      "url": "",
-      "altura": 243,
-      "proporcao": "",
-      "descricao": "",
-      "som": false
-    },
-    {
-      "url": "",
-      "altura": 323,
-      "proporcao": "",
-      "descricao": "",
-      "som": false
+      "url": "assets/uploads/playground/d67f1f94b9e31c4d87a9e4c853acf943.jpg"
     }
   ]
 }
