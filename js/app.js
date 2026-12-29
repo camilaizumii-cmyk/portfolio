@@ -524,7 +524,9 @@ addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimat
 addEventListener('resize', spy);
 
 history.scrollRestoration = 'manual';
-const load = path => fetch(path, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`${path}: ${r.status}`); return r.json(); });
+// In the panel's preview (/admin), content that is not published yet comes from the panel's window.
+const draft = location.search === '?previa' && parent !== window && parent.previa;
+const load = async path => draft?.[path.replace('./', '')] || fetch(path, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`${path}: ${r.status}`); return r.json(); });
 let projectsFailed = false, playgroundFailed = false;
 Promise.all([
   load('content/site.json'),
@@ -536,6 +538,7 @@ Promise.all([
     posters = stills;
     data = { ...site, projects: normalize(raw), playground: list(pieces.playground).map(m => typeof m === 'string' ? { url: m } : m) };
     document.querySelector('meta[name=description]').content = data.site.seoDescription || '';
+    pendingSection = draft?.section || null;
     route();
     addEventListener('hashchange', route);
   })
@@ -553,7 +556,7 @@ document.documentElement.classList.add('loading');
 (function wait() {
   const onScreen = () => [...app.querySelectorAll('.work iframe, .work video')].filter(f => f.getBoundingClientRect().top < innerHeight);
   const ready = app.childElementCount && onScreen().every(f => f.tagName === 'VIDEO' || f.classList.contains('live'));
-  if (performance.now() < 3500 && (performance.now() < 2000 || !ready)) return setTimeout(wait, 100);
+  if (performance.now() < 3500 && (draft ? !app.childElementCount : performance.now() < 2000 || !ready)) return setTimeout(wait, 100);
   const word = preloader.querySelector('b'), target = header.querySelector('.name');
   if (target) {
     const range = document.createRange();
