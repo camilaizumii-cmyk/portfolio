@@ -1,5 +1,5 @@
 @font-face{font-family:"InterPF";src:url(../assets/fonts/inter-medium.woff2) format("woff2");font-weight:500;font-display:swap}
-:root{--ink:#000;--muted:#bbb;--line:#e5e5e5;--box:#d9d9d9;--accent:#ff5e00;--mark:rgba(255,94,0,.35);--pad:20px;--gap:8px;--ease:cubic-bezier(.22,1,.36,1)}
+:root{--ink:#000;--muted:#bbb;--line:#e5e5e5;--box:#d9d9d9;--accent:#ff5e00;--mark:rgba(255,94,0,.35);--pad:20px;--gap:8px;--ease:cubic-bezier(.22,1,.36,1);--pop:cubic-bezier(.3,1.7,.5,1)}
 *{box-sizing:border-box;margin:0;padding:0}
 html{background:#fff;scrollbar-gutter:stable;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{background:#fff;color:var(--ink);font:500 12px/15px "InterPF",Inter,system-ui,sans-serif;letter-spacing:-.04em;padding:var(--pad) var(--pad) 150px;-webkit-font-smoothing:antialiased}
@@ -110,10 +110,12 @@ a.link:hover,button:hover>.link,button:focus-visible>.link,.link:focus-visible{b
 .board polygon{fill:var(--mark)}
 .board polygon.picking{opacity:.5}
 .works{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px var(--gap)}
+/* Hover: the cover pops toward the viewer from its own center, and the title pops with it. In with a small bounce, out without. */
 .work .media{aspect-ratio:16/9;transition:transform .45s var(--ease)}
-.work span{display:block;margin-top:6px;transition:transform .45s var(--ease)}
-.work:hover .media img,.work:hover .media video{transform:scale(1.03)}
-.work:hover .media,.work:hover span{transform:translateX(4px)}
+.work>span{display:block;width:fit-content;margin-top:6px;transform-origin:0 50%;transition:transform .45s var(--ease)}
+.work:hover .media,.work:hover>span{transition-timing-function:var(--pop)}
+.work:hover .media{z-index:1;transform:scale(1.015)}
+.work:hover>span{transform:translateY(4px) scale(1.08)}
 .playground{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gap);align-items:start}
 .playground .media{width:100%;display:block;border:0}
 .playground button.media{cursor:zoom-in;text-align:left}
