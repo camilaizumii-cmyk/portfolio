@@ -116,7 +116,7 @@ a.link:hover,button:hover>.link,button:focus-visible>.link,.link:focus-visible{b
 .playground{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gap);align-items:start}
 .playground .media{width:100%;display:block;border:0}
 /* Mini cases: the slide showing sets the height, and the change is instant */
-.playground button[data-swap]{touch-action:manipulation;text-align:left;cursor:url(../assets/cursor/next.png?v=2) 16 16,pointer;cursor:image-set(url(../assets/cursor/next.png?v=2) 1x,url(../assets/cursor/next@2x.png?v=2) 2x) 16 16,pointer}
+.playground button[data-swap]{touch-action:manipulation;text-align:left;cursor:url(../assets/cursor/next.png?v=3) 16 16,pointer;cursor:image-set(url(../assets/cursor/next.png?v=3) 1x,url(../assets/cursor/next@2x.png?v=3) 2x) 16 16,pointer}
 .playground [data-swap]:has(.loaded){background:none}
 .playground .natural[data-swap]>:not(.on){position:absolute;visibility:hidden}
 .playground [data-swap]>:not(:first-child){transition:none}
