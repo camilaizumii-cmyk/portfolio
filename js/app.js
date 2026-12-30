@@ -517,12 +517,15 @@ addEventListener('resize', spy);
 if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
   const cursor = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'cursor' }));
   cursor.setAttribute('aria-hidden', 'true');
+  // Over a mini case: a ball with an arrow, and "Press it" while the cover is showing (states in the css).
+  cursor.innerHTML = '<svg width="22" height="22" viewBox="0 0 22 22"><circle cx="11" cy="11" r="11"/><path d="M7 11.5H13.0875L10.2875 14.3L11 15L15 11L11 7L10.2875 7.7L13.0875 10.5H7V11.5Z"/></svg><span>Press it</span>';
   const show = on => { cursor.classList.toggle('on', on); document.documentElement.classList.toggle('has-cursor', on); };
   // "pointerover" also fires when the page scrolls under a mouse that is standing still.
   ['pointermove', 'pointerover'].forEach(type => addEventListener(type, e => {
     if (e.pointerType !== 'mouse') return show(false);
     const on = selector => !!e.target.closest?.(selector);
     cursor.style.translate = `${e.clientX}px ${e.clientY}px`;
+    cursor.classList.toggle('flip', e.clientX + 70 > innerWidth);
     cursor.classList.toggle('over', on('a[href],button:not(:disabled),input,.board,.maze'));
     // The page can't follow the mouse inside a video player: the normal cursor comes back.
     show(!on('iframe'));
