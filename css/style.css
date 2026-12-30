@@ -162,16 +162,17 @@ a.link:hover,button:hover>.link,button:focus-visible>.link,.link:focus-visible{b
 @container (max-width:520px){.player-time{display:none}}
 
 
-/* Cursor: a dot that inverts the colours under it, bigger over links and buttons, smaller while pressed */
-.cursor{position:fixed;left:0;top:0;z-index:100;pointer-events:none;mix-blend-mode:difference;opacity:0}
-.cursor::before{content:"";display:block;width:15px;height:15px;border-radius:50%;background:#fff;translate:-50% -50%;scale:.765;transition:scale .2s cubic-bezier(.65,0,.15,1)}
+/* Cursor: a dot that inverts the colours under it, bigger over links and buttons, smaller while pressed.
+   --size is the hover size, the same with and without the arrow; the scales give 11.5px at rest and 8px pressed. */
+.cursor{--size:24px;position:fixed;left:0;top:0;z-index:100;pointer-events:none;mix-blend-mode:difference;opacity:0}
+.cursor::before{content:"";display:block;width:var(--size);height:var(--size);border-radius:50%;background:#fff;translate:-50% -50%;scale:.479;transition:scale .2s cubic-bezier(.65,0,.15,1)}
 .cursor.on{opacity:1}
-.cursor.over::before{scale:1.1}
-.cursor.down::before{scale:.53}
+.cursor.over::before{scale:1}
+.cursor.down::before{scale:.333}
 /* Mini cases: a ball with an arrow, inverting the colours like the dot (black ball and white arrow over white) */
-.cursor svg{position:absolute;left:-11px;top:-11px;fill:#000;transition:scale .2s cubic-bezier(.65,0,.15,1)}
+.cursor svg{position:absolute;width:var(--size);height:var(--size);translate:-50% -50%;fill:#000;transition:scale .2s cubic-bezier(.65,0,.15,1)}
 .cursor circle{fill:#fff}
-.cursor.down svg{scale:.9}
+.cursor.down svg{scale:.825}
 body:has([data-swap]:hover) .cursor::before,body:not(:has([data-swap]:hover)) .cursor svg{display:none}
 .has-cursor,.has-cursor *{cursor:none!important}
 
