@@ -514,11 +514,9 @@ addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimat
 addEventListener('resize', spy);
 
 // The site's own cursor, only with a mouse or trackpad. It grows 10% over anything clickable.
-// Over a mini case that changes on click, it turns into an arrow that keeps nudging to the right.
 if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
   const cursor = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'cursor' }));
   cursor.setAttribute('aria-hidden', 'true');
-  cursor.innerHTML = '<svg viewBox="0 0 24 20"><path d="M2 10h19M13.5 2.5 21 10l-7.5 7.5"/><path d="M2 10h19M13.5 2.5 21 10l-7.5 7.5"/></svg>';
   const show = on => { cursor.classList.toggle('on', on); document.documentElement.classList.toggle('has-cursor', on); };
   // "pointerover" also fires when the page scrolls under a mouse that is standing still.
   ['pointermove', 'pointerover'].forEach(type => addEventListener(type, e => {
@@ -526,7 +524,6 @@ if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
     const on = selector => !!e.target.closest?.(selector);
     cursor.style.translate = `${e.clientX}px ${e.clientY}px`;
     cursor.classList.toggle('over', on('a[href],button:not(:disabled),input,.board,.maze'));
-    cursor.classList.toggle('arrow', on('[data-swap]'));
     // The page can't follow the mouse inside a video player: the normal cursor comes back.
     show(!on('iframe'));
   }));
