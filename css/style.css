@@ -164,7 +164,7 @@ a.link:hover,button:hover>.link,button:focus-visible>.link,.link:focus-visible{b
 
 /* Cursor: a dot that inverts the colours under it, bigger over links and buttons, smaller while pressed */
 .cursor{position:fixed;left:0;top:0;z-index:100;pointer-events:none;mix-blend-mode:difference;opacity:0}
-.cursor::before{content:"";display:block;width:15px;height:15px;border-radius:50%;background:#fff;translate:-50% -50%;transition:scale .2s cubic-bezier(.65,0,.15,1)}
+.cursor::before{content:"";display:block;width:15px;height:15px;border-radius:50%;background:#fff;translate:-50% -50%;scale:.85;transition:scale .2s cubic-bezier(.65,0,.15,1)}
 .cursor.on{opacity:1}
 .cursor.over::before{scale:1.1}
 .cursor.down::before{scale:.53}
