@@ -168,14 +168,11 @@ a.link:hover,button:hover>.link,button:focus-visible>.link,.link:focus-visible{b
 .cursor.on{opacity:1}
 .cursor.over::before{scale:1.1}
 .cursor.down::before{scale:.53}
-/* Mini cases: a grey ball with an arrow, and a label beside it only on the cover */
-.cursor svg{position:absolute;left:-11px;top:-11px;fill:var(--ink);transition:scale .2s cubic-bezier(.65,0,.15,1)}
-.cursor circle{fill:var(--box)}
+/* Mini cases: a ball with an arrow, inverting the colours like the dot (black ball and white arrow over white) */
+.cursor svg{position:absolute;left:-11px;top:-11px;fill:#000;transition:scale .2s cubic-bezier(.65,0,.15,1)}
+.cursor circle{fill:#fff}
 .cursor.down svg{scale:.9}
-.cursor span{position:absolute;left:15px;top:-11px;padding:3.5px 5px;border-radius:4px;background:var(--box);white-space:nowrap}
-.cursor.flip span{left:auto;right:15px}
-body:has([data-swap]:hover) .cursor{mix-blend-mode:normal}
-body:has([data-swap]:hover) .cursor::before,body:not(:has([data-swap]:hover)) .cursor svg,body:not(:has([data-swap]:hover>.on:first-child)) .cursor span{display:none}
+body:has([data-swap]:hover) .cursor::before,body:not(:has([data-swap]:hover)) .cursor svg{display:none}
 .has-cursor,.has-cursor *{cursor:none!important}
 
 /* Motion */
