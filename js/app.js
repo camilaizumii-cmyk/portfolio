@@ -459,7 +459,7 @@ function route() {
   } else update();
 }
 
-// Shows the next file of a Playground piece, which takes the height of that file. It waits until an image can be painted, so nothing blinks.
+// Shows the next slide of a Playground piece. It waits until an image can be painted, so nothing blinks.
 async function swapNext(box) {
   const now = box.querySelector('.on'), next = now?.nextElementSibling || box.firstElementChild;
   if (!next || next === now) return;
@@ -504,6 +504,11 @@ document.addEventListener('click', async e => {
   }
   const swap = e.target.closest('[data-swap]');
   if (swap) swapNext(swap);
+});
+// When the mouse leaves a piece that is showing its text, the piece goes back to the first image. On an image it stays as it is.
+addEventListener('pointerout', e => {
+  const box = e.pointerType === 'mouse' && e.target.closest?.('[data-swap]');
+  if (box && !box.contains(e.relatedTarget) && box.querySelector('.note.on')) swapNext(box);
 });
 addEventListener('keydown', e => {
   if (!current || e.altKey || e.metaKey || e.ctrlKey || e.target.matches('video,input,textarea')) return;
